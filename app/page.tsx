@@ -7,49 +7,41 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
-  Bookmark,
-  Check,
   ChevronLeft,
   ChevronRight,
   CircleUserRound,
   Compass,
-  Headphones,
-  Image as ImageIcon,
   Lightbulb,
   Menu,
-  Play,
-  QrCode,
   ScanLine,
-  Settings,
   Sparkles,
-  Trophy,
-  UsersRound,
   X,
+  QrCode
 } from 'lucide-react'
 import { useUser } from './context/UserContext'
 
 const modules = [
-  { label: 'My Modules', icon: BookOpen, tone: 'lavender', path: '/toc' },
-  { label: 'Activities', icon: Check, tone: 'sky', path: '/stage1' },
-  { label: 'Quizzes', icon: Trophy, tone: 'butter', path: '/quizzes' },
-  { label: 'My Progress', icon: Sparkles, tone: 'mint', path: '/progress' },
+  { label: 'My Modules', imageSrc: '/mymodules.png', path: '/toc' },
+  { label: 'Activities', imageSrc: '/activities.png', path: '/stage1' },
+  { label: 'Quizzes', imageSrc: '/quizzes.png', path: '/quizzes' },
+  { label: 'My Progress', imageSrc: '/myprogress.png', path: '/progress' },
 ]
 
 const materials = [
-  { category: 'Culture', title: 'Surabaya\nHeritage', tone: 'culture', art: 'heritage' },
-  { category: 'Science', title: 'Animals Around\nUs', tone: 'science', art: 'animals' },
-  { category: 'Technology', title: 'Simple\nMachines', tone: 'technology', art: 'machine' },
+  { title: 'Surabaya Heritage', imageSrc: '/heritage-3d.png', path: '/scan-heritage' },
+  { title: 'Animals Around Us', imageSrc: '/animals-3d.png', path: '/scan-animals' },
+  { title: 'Simple Machines', imageSrc: '/machine-3d.png', path: '/scan-machines' },
 ]
 
+// Menambahkan properti path pada setiap item Quick Access
 const quickAccess = [
-  { label: 'How to Use', icon: Headphones, tone: 'coral' },
-  { label: 'Gallery', icon: ImageIcon, tone: 'yellow' },
-  { label: 'Bookmarks', icon: Bookmark, tone: 'green' },
-  { label: 'For Teachers', icon: UsersRound, tone: 'purple' },
-  { label: 'Settings', icon: Settings, tone: 'blue' },
+  { label: 'How to Use', imageSrc: '/howtouse.png', path: '/how-to-use' },
+  { label: 'Gallery', imageSrc: '/images.png', path: '/gallery' },
+  { label: 'Bookmarks', imageSrc: '/bookmarks.png', path: '/bookmarks' },
+  { label: 'For Teachers', imageSrc: '/forteachers.png', path: '/for-teachers' },
+  { label: 'Settings', imageSrc: '/settings.png', path: '/settings' },
 ]
 
-// Path navigasi sudah diupdate mengarah ke /progress dan /profile
 const navItems = [
   { label: 'Home', icon: Compass, path: '/' },
   { label: 'Modules', icon: BookOpen, path: '/toc' },
@@ -58,41 +50,28 @@ const navItems = [
   { label: 'Profile', icon: CircleUserRound, path: '/profile' },
 ]
 
-function Brand() {
-  return (
-    <div className="brand" aria-label="NusAR home">
-      <span className="brand-mark">⌁</span>
-      <span className="brand-nus">Nus</span><span className="brand-ar">AR</span>
-    </div>
-  )
-}
-
-function ScanArtwork() {
-  return (
-    <div className="scan-art" aria-hidden="true">
-      <div className="sun"></div>
-      <div className="hill hill-back"></div>
-      <div className="hill hill-front"></div>
-      <div className="temple"><div className="temple-roof"></div><div className="temple-body"></div><div className="temple-spire"></div></div>
-      <div className="student"><div className="student-head"></div><div className="student-hair"></div><div className="student-body"></div><div className="tablet"></div></div>
-    </div>
-  )
-}
-
 export default function Page() {
   const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeNav, setActiveNav] = useState('Home')
-  const [scanStarted, setScanStarted] = useState(false)
   const [materialIndex, setMaterialIndex] = useState(0)
+  const [scanStarted, setScanStarted] = useState(false)
 
-  // Mengambil data user dan fungsi addProgress dari Context
   const { user, addProgress } = useUser()
 
   return (
-    <main className="nusar-shell">
-      <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-        <div className="sidebar-top"><Brand /><button className="close-menu" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X /></button></div>
+    <main className="nusar-shell relative bg-[#f8fafc] min-h-screen pb-24 overflow-x-hidden">
+      
+      {/* Background Ornamen Transparan (Sura, Baya, Rumah Adat) */}
+      <div className="absolute top-0 left-0 w-full h-[40vh] z-0 pointer-events-none opacity-40 mix-blend-multiply">
+        <Image src="/bg-ornament.png" alt="Background" fill className="object-cover object-top" priority />
+      </div>
+
+      <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''} z-50`}>
+        <div className="sidebar-top">
+          <div className="font-black text-2xl text-[#1e3a8a]">Nus<span className="text-[#0d9488]">AR</span></div>
+          <button className="close-menu" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X /></button>
+        </div>
         <p className="sidebar-label">LEARN WITH NUSAR</p>
         
         <nav className="side-nav" aria-label="Main navigation">
@@ -111,88 +90,156 @@ export default function Page() {
           ))}
         </nav>
         
-        <div className="sidebar-card"><Sparkles /><strong>Keep exploring!</strong><span>New adventures are waiting.</span></div>
+        <div className="sidebar-card">
+          <Sparkles /><strong>Keep exploring!</strong><span>New adventures are waiting.</span>
+        </div>
       </aside>
 
-      <div className="page-wrap">
-        <header className="topbar">
-          <button className="menu-button" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu /></button>
-          <div className="mobile-brand"><Brand /></div>
+      <div className="page-wrap relative z-10">
+        
+        {/* HEADER */}
+        <header className="flex justify-between items-center p-4 pt-6">
+          <button className="flex flex-col items-center gap-1 text-[#1e293b] hover:scale-105 active:scale-95 transition-transform" onClick={() => setMenuOpen(true)}>
+            <Menu size={28} strokeWidth={2.5} />
+            <span className="text-[10px] font-bold uppercase tracking-wider">Menu</span>
+          </button>
           
-          {/* Teks sapaan menjadi dinamis */}
-          <div className="topbar-copy">
-            <p>Welcome back, {user ? user : 'explorer'}!</p>
-            <span>Ready to discover something new?</span>
+          <div className="flex flex-col items-center">
+            {/* Ikon Mahkota/Tugu Kecil di atas Logo */}
+            <div className="text-[#38bdf8] mb-0.5"><Sparkles size={20} /></div>
+            <h1 className="text-4xl font-black tracking-tight text-[#1e3a8a] leading-none">
+              Nus<span className="text-[#0d9488]">AR</span>
+            </h1>
           </div>
           
-          {/* Tombol profil dinamis dan mengarah ke /profile */}
-          <button className="profile-button" onClick={() => router.push('/profile')} aria-label="Open profile">
-            <span className="avatar-face">✦</span>
-            <span className="profile-name">{user ? user : 'Masuk'}</span>
-            <ChevronRight />
+          <button className="relative w-12 h-12 rounded-full border-2 border-white shadow-md overflow-hidden bg-blue-100 hover:scale-105 active:scale-95 transition-transform" onClick={() => router.push('/profile')}>
+            {/* Foto Profil */}
+            <Image src="/avatar-boy.png" alt="Profile" fill className="object-cover" />
           </button>
         </header>
 
         <div className="content">
-          <div className="intro"><div><p className="eyebrow">EXPLORE · LEARN · IMAGINE</p><h1>Make learning <em>magical.</em></h1><p className="intro-sub">Bring every lesson to life with augmented reality.</p></div><div className="ethno-pill">Ethno-<b>STEAM</b></div></div>
+          
+          {/* INTRO TEXT */}
+          <div className="flex flex-col items-center text-center mt-2 mb-6 px-4">
+            <p className="text-[#38bdf8] font-bold text-sm md:text-base tracking-widest mb-3 flex items-center gap-2">
+              Explore <span className="text-[#94a3b8]">&bull;</span> Learn <span className="text-[#94a3b8]">&bull;</span> Imagine
+            </p>
+            <div className="px-6 py-1.5 border-2 border-[#d97706] rounded-full bg-white/80 backdrop-blur-sm shadow-sm">
+              <span className="font-black text-[#b45309] text-sm md:text-base tracking-wide uppercase">Ethno-STEAM</span>
+            </div>
+          </div>
 
-          <button 
-  className={`scan-hero relative overflow-hidden ${scanStarted ? 'scan-active' : ''}`} 
-  onClick={() => router.push('/scan')} 
-  aria-label="Start AR and VR scanning"
->
-  {/* Gambar Background */}
-  <Image 
-    src="/main-hero.png" 
-    alt="Background Scan AR Tugu Pahlawan" 
-    fill 
-    style={{ objectFit: 'cover', zIndex: 0 }} 
-    priority
-  />
+          {/* SCAN HERO CARD */}
+          <div className="px-4 mb-6 relative">
+            <button 
+              className={`scan-hero relative w-full aspect-4/3 md:aspect-21/9 rounded-[2.5rem] overflow-hidden shadow-[0_10px_25px_rgba(15,118,110,0.4)] transition-transform hover:scale-[1.02] active:scale-95 ${scanStarted ? 'scan-active' : ''}`} 
+              onClick={() => router.push('/scan')} 
+              aria-label="Start AR and VR scanning"
+            >
+              <Image 
+                src="/scan-card-content.png" 
+                alt="Background Scan AR Tugu Pahlawan" 
+                fill 
+                style={{ objectFit: 'cover', zIndex: 0 }} 
+                priority
+              />
+              <ArrowRight className="hero-arrow relative z-10" />
+            </button>
+          </div>
+          
+          {/* TIP BOX */}
+          <div className="px-5 mb-10">
+            <div className="flex items-center gap-4 bg-[#e0f2fe] p-4 rounded-3xl shadow-sm border-2 border-white">
+              <div className="bg-[#0ea5e9] rounded-full p-2.5 text-white shadow-md shrink-0 animate-pulse">
+                <Lightbulb size={24} />
+              </div>
+              <p className="text-sm md:text-base font-bold text-[#0369a1] leading-snug">
+                Point your camera at the image or object to explore in AR/VR!
+              </p>
+            </div>
+          </div>
 
-  {/* Bungkus konten dengan relative dan z-index agar teks berada di atas gambar */}
-  <div className="scan-copy relative z-10">
-    <div className="scan-icon"><QrCode /></div>
-    <div>
-      <h2>SCAN MODUL</h2>
-      <p>Ketuk untuk membuka kamera AR</p>
-    </div>
-  </div>
-  
-  <ArrowRight className="hero-arrow relative z-10" />
-</button>
-          <div className="tip"><span className="tip-icon"><Lightbulb /></span><p><strong>Point your camera</strong> at the image or object to explore in AR/VR!</p><span className="bot">●</span></div>
+          {/* ======================================================== */}
+          {/* BAGIAN BAWAH */}
+          {/* ======================================================== */}
 
           <SectionTitle title="E-MODULE" action="View all" />
           
-          <div className="module-grid">
-            {modules.map(({ label, icon: Icon, tone, path }) => (
+          <div className="module-grid grid grid-cols-2 gap-3 md:gap-4 px-4 mb-8">
+            {modules.map(({ label, imageSrc, path }) => (
               <button 
-                className={`module-card ${tone}`} 
                 key={label}
+                className="relative w-full aspect-21/9 rounded-2xl md:rounded-3xl overflow-hidden transition-all duration-300 ease-out hover:scale-[1.03] hover:shadow-lg active:scale-95 active:shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-300/50" 
                 onClick={() => {
-                  // Merekam progres saat modul diklik
-                  if (user) {
-                    addProgress(label)
-                  }
+                  if (user) addProgress(label)
                   router.push(path)
-                }} 
+                }}
               >
-                <span className="module-icon"><Icon /></span>
-                <strong>{label}</strong>
+                <Image src={imageSrc} alt={label} fill className="object-cover" sizes="(max-width: 768px) 50vw, 33vw" />
+                <div className="absolute inset-0 bg-white/0 hover:bg-white/10 active:bg-black/10 transition-colors pointer-events-none" />
               </button>
             ))}
           </div>
 
           <SectionTitle title="LEARNING MATERIALS" action="See all" />
-          <div className="materials-row"><button className="carousel-arrow" onClick={() => setMaterialIndex(Math.max(materialIndex - 1, 0))} aria-label="Previous materials"><ChevronLeft /></button><div className="materials-window"><div className="materials-track" style={{ transform: `translateX(-${materialIndex * 33.333}%)` }}>{materials.map(({ category, title, tone, art }) => <button className={`material-card ${tone}`} key={title} onClick={() => { if (user) addProgress(title.replace('\n', ' ')); }}><span className="tag">{category}</span><h3>{title.split('\n').map((line) => <span key={line}>{line}</span>)}</h3><span className={`material-art ${art}`}></span><span className="ar-badge"><ScanLine /></span></button>)}</div></div><button className="carousel-arrow" onClick={() => setMaterialIndex(Math.min(materialIndex + 1, materials.length - 1))} aria-label="Next materials"><ChevronRight /></button></div>
+          
+          <div className="materials-row relative flex items-center mb-10 mt-2 px-2">
+            <button className="carousel-arrow absolute left-0 z-10 bg-white p-2.5 rounded-full shadow-lg text-gray-700 hover:text-[#0d9488] transition-colors active:scale-95" onClick={() => setMaterialIndex(Math.max(materialIndex - 1, 0))}>
+              <ChevronLeft size={24} />
+            </button>
+            
+            <div className="materials-window overflow-hidden w-full px-6 py-2">
+              <div className="materials-track flex transition-transform duration-500 ease-out gap-4" style={{ transform: `translateX(-${materialIndex * 100}%)` }}>
+                {materials.map(({ title, imageSrc, path }) => (
+                  <button 
+                    key={title} 
+                    className="relative shrink-0 w-full md:w-[85%] aspect-video rounded-3xl overflow-hidden transition-all duration-300 ease-out hover:scale-[1.02] hover:shadow-xl active:scale-95 active:shadow-md focus:outline-none focus:ring-4 focus:ring-[#0d9488]/50 bg-white" 
+                    onClick={() => { 
+                    if (user) addProgress(title);
+                    if (path) router.push(path); // <-- Menambahkan perintah untuk berpindah halaman
+                              }}
+>
+                    <Image src={imageSrc} alt={title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 85vw" />
+                    <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm p-2 rounded-xl shadow-md text-[#0d9488]">
+                      <ScanLine size={24} />
+                    </div>
+                    <div className="absolute inset-0 bg-white/0 hover:bg-white/10 active:bg-black/10 transition-colors pointer-events-none" />
+                  </button>
+                ))}
+              </div>
+            </div>
+            
+            <button className="carousel-arrow absolute right-0 z-10 bg-white p-2.5 rounded-full shadow-lg text-gray-700 hover:text-[#0d9488] transition-colors active:scale-95" onClick={() => setMaterialIndex(Math.min(materialIndex + 1, materials.length - 1))}>
+              <ChevronRight size={24} />
+            </button>
+          </div>
 
           <SectionTitle title="QUICK ACCESS" />
-          <div className="quick-grid">{quickAccess.map(({ label, icon: Icon, tone }) => <button className="quick-item" key={label}><span className={`quick-icon ${tone}`}><Icon /></span><strong>{label}</strong></button>)}</div>
+          <div className="quick-grid px-4 mb-8 flex justify-between items-start">
+            {quickAccess.map(({ label, imageSrc, path }) => (
+              <button 
+                className="quick-item group transition-all duration-200 active:scale-95 flex flex-col items-center gap-1.5 w-17.5" 
+                key={label}
+                onClick={() => path && router.push(path)}
+              >
+                <div className="relative w-12 h-12 md:w-16 md:h-16 transition-transform duration-300 group-hover:scale-110 drop-shadow-sm">
+                  <Image 
+                    src={imageSrc} 
+                    alt={label} 
+                    fill 
+                    className="object-contain" 
+                    sizes="(max-width: 768px) 48px, 64px" 
+                  />
+                </div>
+                <strong className="text-[10px] md:text-xs text-center leading-tight text-slate-700 font-bold">{label}</strong>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <nav className="bottom-nav" aria-label="Mobile navigation">
+      <nav className="bottom-nav z-50 fixed bottom-0 w-full bg-white border-t border-gray-200" aria-label="Mobile navigation">
         {navItems.map(({ label, icon: Icon, path }) => (
           <button 
             key={label} 
@@ -211,5 +258,10 @@ export default function Page() {
 }
 
 function SectionTitle({ title, action }: { title: string; action?: string }) {
-  return <div className="section-title"><h2>{title}</h2>{action && <button>{action}<ArrowRight /></button>}</div>
+  return (
+    <div className="section-title px-5 mb-3 flex justify-between items-end">
+      <h2 className="text-[#0d9488] font-black text-sm md:text-base tracking-wider uppercase opacity-90">{title}</h2>
+      {action && <button className="text-gray-500 hover:text-[#0d9488] text-sm font-bold transition-colors flex items-center gap-1 active:scale-95">{action}<ArrowRight size={16} /></button>}
+    </div>
+  )
 }

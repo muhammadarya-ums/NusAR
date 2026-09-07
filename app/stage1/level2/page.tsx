@@ -119,14 +119,14 @@ export default function Level2Page() {
                   <div className="flex w-full justify-center gap-4 md:gap-12">
                     <div className={`flex flex-col items-center transition-transform duration-[2000ms] ${mergeState === 1 ? 'translate-x-16 opacity-0 scale-75' : 'translate-x-0 scale-100'}`}>
                       <div className="relative w-28 h-28 md:w-36 md:h-36 rounded-3xl overflow-hidden border-4 border-red-300 shadow-md">
-                        <Image src="/images/3ikan.jpg" alt="" fill className="object-cover" />
+                        <Image src="/images/3ikan.png" alt="" fill className="object-cover" />
                       </div>
                       <span className="text-4xl font-black text-red-500 mt-2">3</span>
                     </div>
 
                     <div className={`flex flex-col items-center transition-transform duration-[2000ms] ${mergeState === 1 ? '-translate-x-16 opacity-0 scale-75' : 'translate-x-0 scale-100'}`}>
                       <div className="relative w-28 h-28 md:w-36 md:h-36 rounded-3xl overflow-hidden border-4 border-blue-400 shadow-md">
-                        <Image src="/images/keranjangmerah_2.jpg" alt="" fill className="object-cover" />
+                        <Image src="/images/keranjangmerah.png" alt="" fill className="object-cover" />
                       </div>
                       <span className="text-4xl font-black text-blue-500 mt-2">2</span>
                     </div>
@@ -190,11 +190,11 @@ export default function Level2Page() {
               <div className="relative h-64 flex justify-between items-center overflow-hidden bg-orange-50 rounded-2xl border-2 border-orange-100 mb-8 px-6 md:px-16 pb-4" aria-hidden="true">
                 <div className="flex flex-col items-center z-10">
                   <div className="relative w-32 h-32 md:w-44 md:h-44 rounded-3xl overflow-hidden border-4 border-orange-400 shadow-md">
-                    <Image src={sellState === 0 ? "/images/keranjangbiru_2.jpg" : "/images/keranjang4.png"} alt="" fill className="object-cover" />
+                    <Image src={sellState === 0 ? "/images/keranjangbiru.png" : "/images/keranjang4.png"} alt="" fill className="object-cover" />
                   </div>
                   <div className={`absolute top-1/2 left-20 md:left-32 -translate-y-1/2 transition-all duration-[2000ms] z-20 flex gap-2 ${sellState === 0 ? 'opacity-0 scale-50' : sellState === 1 ? 'translate-x-[150px] md:translate-x-[250px] -translate-y-10 opacity-100 scale-100' : 'hidden'}`}>
-                    <Image src="/images/ikan_2.png" alt="" width={45} height={45} className="object-contain drop-shadow-lg" />
-                    <Image src="/images/ikan_2.png" alt="" width={45} height={45} className="object-contain drop-shadow-lg" />
+                    <Image src="/images/ikan.png" alt="" width={45} height={45} className="object-contain drop-shadow-lg" />
+                    <Image src="/images/ikan.png" alt="" width={45} height={45} className="object-contain drop-shadow-lg" />
                   </div>
                   {sellState === 0 && <span className="text-4xl md:text-5xl font-black text-orange-500 mt-2">6</span>}
                   {sellState === 2 && <span className="text-4xl md:text-5xl font-black text-orange-500 mt-2">4</span>}
@@ -205,8 +205,8 @@ export default function Level2Page() {
                      <User size={100} className="text-gray-400" />
                      {sellState === 2 && (
                         <div className="absolute top-12 -left-10 flex flex-col gap-1 animate-in zoom-in">
-                          <Image src="/images/ikan_2.png" alt="" width={40} height={40} className="object-contain drop-shadow-md" />
-                          <Image src="/images/ikan_2.png" alt="" width={40} height={40} className="object-contain drop-shadow-md" />
+                          <Image src="/images/ikan.png" alt="" width={40} height={40} className="object-contain drop-shadow-md" />
+                          <Image src="/images/ikan.png" alt="" width={40} height={40} className="object-contain drop-shadow-md" />
                         </div>
                      )}
                    </div>
@@ -268,7 +268,7 @@ export default function Level2Page() {
                   <div className="flex flex-col items-center animate-in fade-in zoom-in duration-500">
                     <span className="text-2xl font-bold text-gray-700 mb-6 bg-white px-6 py-2 rounded-full shadow-sm">Pak Nelayan punya 8 ikan.</span>
                     <div className="flex flex-wrap justify-center gap-3 md:gap-4 max-w-md">
-                      {[...Array(8)].map((_, i) => <Image key={i} src="/images/ikan_2.png" alt="" width={55} height={55} className="object-contain drop-shadow-md" />)}
+                      {[...Array(8)].map((_, i) => <Image key={i} src="/images/ikan.png" alt="" width={55} height={55} className="object-contain drop-shadow-md" />)}
                     </div>
                   </div>
                 )}
@@ -276,8 +276,8 @@ export default function Level2Page() {
                   <div className="flex flex-col items-center animate-in fade-in duration-500">
                     <span className="text-2xl font-bold text-gray-700 mb-6 bg-white px-6 py-2 rounded-full shadow-sm">Terjual 3 ikan.</span>
                     <div className="flex flex-wrap justify-center gap-3 md:gap-4 max-w-md relative">
-                      {[...Array(5)].map((_, i) => <Image key={i} src="/images/ikan_2.png" alt="" width={55} height={55} className="object-contain drop-shadow-md" />)}
-                      {[...Array(3)].map((_, i) => <Image key={`sold-${i}`} src="/images/ikan_2.png" alt="" width={55} height={55} className="object-contain drop-shadow-md opacity-20 -translate-y-12 transition-all duration-[1500ms]" />)}
+                      {[...Array(5)].map((_, i) => <Image key={i} src="/images/ikan.png" alt="" width={55} height={55} className="object-contain drop-shadow-md" />)}
+                      {[...Array(3)].map((_, i) => <Image key={`sold-${i}`} src="/images/ikan.png" alt="" width={55} height={55} className="object-contain drop-shadow-md opacity-20 -translate-y-12 transition-all duration-[1500ms]" />)}
                     </div>
                   </div>
                 )}

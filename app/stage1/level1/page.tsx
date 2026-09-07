@@ -188,7 +188,7 @@ export default function Level1Page() {
                   aria-label="Pilih keranjang merah yang berisi sedikit ikan"
                 >
                   <div className="relative w-40 h-40 md:w-48 md:h-48 rounded-3xl overflow-hidden border-4 border-red-300 shadow-lg" aria-hidden="true">
-                    <Image src="/images/keranjangmerah.jpg" alt="Keranjang Sedikit" fill className="object-cover" />
+                    <Image src="/images/keranjangmerah.png" alt="Keranjang Sedikit" fill className="object-cover" />
                   </div>
                   <span className="bg-red-500 text-white font-black text-xl py-2 px-8 rounded-full shadow-md pointer-events-none">Merah</span>
                 </button>
@@ -199,7 +199,7 @@ export default function Level1Page() {
                   aria-label="Pilih keranjang biru yang berisi banyak ikan"
                 >
                   <div className="relative w-40 h-40 md:w-48 md:h-48 rounded-3xl overflow-hidden border-4 border-blue-400 shadow-lg" aria-hidden="true">
-                    <Image src="/images/keranjangbiru.jpg" alt="Keranjang Banyak" fill className="object-cover" />
+                    <Image src="/images/keranjangbiru.png" alt="Keranjang Banyak" fill className="object-cover" />
                   </div>
                   <span className="bg-blue-500 text-white font-black text-xl py-2 px-8 rounded-full shadow-md pointer-events-none">Biru</span>
                 </button>

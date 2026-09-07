@@ -4,9 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { BookOpen, ChevronRight, ArrowLeft, Info, ListChecks, Map, Target, Flag, FileText } from 'lucide-react'
 
-// ==========================================
 // DATA MENU BAGIAN 1
-// ==========================================
 const menuItems = [
   { id: 1, title: 'Kata Pengantar', desc: 'Pengenalan E-Modul NusAR', icon: FileText },
   { id: 2, title: 'Pendahuluan & Identitas', desc: 'Sasaran dan pendekatan modul', icon: Info },
@@ -18,7 +16,6 @@ const menuItems = [
 
 export default function PendahuluanPage() {
   const router = useRouter()
-  // view: 'menu' (tampil daftar 6 item) | 'content' (tampil isi bacaan)
   const [view, setView] = useState<'menu' | 'content'>('menu')
   const [activeId, setActiveId] = useState<number>(1)
 
@@ -32,9 +29,7 @@ export default function PendahuluanPage() {
   return (
     <main className="min-h-screen bg-[#f0f4f8] font-sans flex flex-col md:flex-row">
       
-      {/* =========================================
-          SIDEBAR KIRI (Biru - Konstan)
-      ========================================= */}
+      {/* SIDEBAR KIRI (Biru - Konstan) */}
       <aside className="bg-[#3b91ca] text-white w-full md:w-64 lg:w-80 p-6 md:p-8 flex flex-col justify-center items-center text-center shadow-xl z-10 shrink-0 md:min-h-screen">
         {/* Tombol Kembali ke Daftar Isi Utama */}
         <button 
@@ -52,9 +47,7 @@ export default function PendahuluanPage() {
         <p className="text-blue-100 text-lg font-medium tracking-wide">Pendahuluan</p>
       </aside>
 
-      {/* =========================================
-          KONTEN KANAN (Dinamis: Menu atau Isi)
-      ========================================= */}
+      {/* KONTEN KANAN (Dinamis: Menu atau Isi) */}
       <section className="flex-1 p-4 md:p-8 overflow-y-auto h-screen relative">
         
         {view === 'menu' && (
@@ -252,11 +245,11 @@ export default function PendahuluanPage() {
                             [1, 1, 'Siswa mampu membilang benda konkret 1–15 dan membandingkan dua kuantitas', 'bg-blue-50'],
                             [1, 2, 'Siswa memahami penjumlahan dan pengurangan sebagai proses konkret', 'bg-blue-50'],
                             [1, 3, 'Siswa mengenal konsep berhitung berkelompok (kelompok isi 4) sebagai dasar penjumlahan berulang', 'bg-blue-50'],
-                            
+
                             [2, 1, 'Siswa mengenal konsep ruang (arah, posisi) dan mampu mengikuti navigasi sederhana', 'bg-orange-50'],
                             [2, 2, 'Siswa mengenal konsep waktu (bagian hari: pagi–siang–sore–malam)', 'bg-orange-50'],
                             [2, 3, 'Siswa mampu mengurutkan peristiwa (sebelum–sesudah) menggunakan kartu bergambar', 'bg-orange-50'],
-                            
+
                             [3, 1, 'Siswa mampu mengenali tanda bahaya gempa/tsunami dan mempraktikkan langkah evakuasi dasar', 'bg-green-50'],
                             [3, 2, 'Siswa mampu mengidentifikasi jalur aman saat banjir rob dan menghindari titik berbahaya', 'bg-green-50'],
                             [3, 3, 'Siswa mengenal tindakan pencegahan kebakaran dan langkah kesiapsiagaan umum', 'bg-green-50'],
@@ -286,7 +279,6 @@ export default function PendahuluanPage() {
                     </ol>
                   </div>
                 )}
-
               </div>
             </div>
           </div>
