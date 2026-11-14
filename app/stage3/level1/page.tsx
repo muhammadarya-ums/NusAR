@@ -1,347 +1,202 @@
-'use client'
+'use client';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import { Volume2, ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, Home, Lightbulb, Image as ImageIcon, ArrowDown, Shield, Hand, Flag, Waves, MapPin } from 'lucide-react'
-
-export default function Level1Page() {
-  const router = useRouter()
-  // step 1: Tanda Gempa, step 2: Sikap Aman, step 3: Evakuasi
-  const [step, setStep] = useState(1)
+export default function Level1Gempa() {
+  const router = useRouter();
+  const [step, setStep] = useState(1);
+  const [isShaking, setIsShaking] = useState(false);
+  const [sequence, setSequence] = useState<string[]>([]);
   
-  // State Aktivitas 1
-  const [foundItems, setFoundItems] = useState<string[]>([])
-  
-  // State Aktivitas 2
-  const [safetySequence, setSafetySequence] = useState<number[]>([])
-  const [showSequenceFeedback, setShowSequenceFeedback] = useState<boolean | null>(null)
+  // State untuk Interaksi SAGA
+  const [sagaMessage, setSagaMessage] = useState('Perhatikan rumahnya. Apakah ada yang bergerak?');
+  const [feedbackType, setFeedbackType] = useState<'normal' | 'success' | 'error'>('normal');
 
-  // State Aktivitas 3
-  const [pathChosen, setPathChosen] = useState<string | null>(null)
-
-  const speak = (text: string, rate = 0.85) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = 'id-ID'
-      utterance.rate = rate 
-      window.speechSynthesis.speak(utterance)
-    }
-  }
-
-  // Narasi otomatis saat pindah step
-  useEffect(() => {
-    if (step === 1) {
-      speak("Tanah bergetar perlahan. Coba sentuh benda yang bergoyang di dalam rumah.")
-    } else if (step === 2) {
-      speak("Saat gempa, kita harus melindungi diri. Sentuh urutan yang benar: Merunduk, Lindungi Kepala, lalu Bertahan.")
-    } else if (step === 3) {
-      speak("Setelah gempa berhenti, mari evakuasi. Pilih jalan menuju titik kumpul yang aman dari ombak.")
-    }
-  }, [step])
-
-  // --- LOGIKA AKTIVITAS 1 (Mengenali Tanda Gempa) ---
-  const handleFindItem = (item: string) => {
-    if (!foundItems.includes(item)) {
-      const newItems = [...foundItems, item]
-      setFoundItems(newItems)
-      
-      if (item === 'lampu') speak("Benar, lampunya bergoyang.")
-      if (item === 'pigura') speak("Benar, piguranya miring.")
-
-      if (newItems.length === 2) {
-        setTimeout(() => speak("Bagus! Benda yang bergoyang adalah tanda ada gempa bumi."), 1500)
-      }
-    }
-  }
-
-  // --- LOGIKA AKTIVITAS 2 (Sikap Aman) ---
-  const handleSafetyAction = (id: number) => {
-    if (safetySequence.includes(id) || safetySequence.length >= 3) return
+  // Fungsi helper untuk SAGA Feedback inline (tanpa alert)
+  const showFeedback = (isSuccess: boolean, message: string, nextAction?: () => void) => {
+    setFeedbackType(isSuccess ? 'success' : 'error');
+    setSagaMessage(message);
     
-    const newSeq = [...safetySequence, id]
-    setSafetySequence(newSeq)
-    
-    if (id === 1) speak("Satu. Merunduk.")
-    if (id === 2) speak("Dua. Lindungi Kepala.")
-    if (id === 3) speak("Tiga. Bertahan.")
-
-    if (newSeq.length === 3) {
-      if (newSeq.join('') === '123') {
-        setShowSequenceFeedback(true)
-        setTimeout(() => speak("Pintar sekali! Merunduk, lindungi kepala, dan bertahan sampai gempa selesai."), 1000)
-      } else {
-        setShowSequenceFeedback(false)
-        speak("Urutannya belum tepat. Ingat: Merunduk, lalu Lindungi Kepala, baru Bertahan.")
-        setTimeout(() => {
-          setShowSequenceFeedback(null)
-          setSafetySequence([])
-        }, 4000)
-      }
+    if (isSuccess && nextAction) {
+      setTimeout(() => {
+        nextAction();
+        setFeedbackType('normal');
+      }, 3000); // Jeda 3 detik untuk menikmati animasi bintang/sukses
+    } else if (!isSuccess) {
+      setTimeout(() => setFeedbackType('normal'), 2000);
     }
-  }
+  };
 
-  // --- LOGIKA AKTIVITAS 3 (Evakuasi Jalur Aman) ---
-  const handleEvacuation = (choice: string) => {
-    setPathChosen(choice)
-    if (choice === 'safe') {
-      speak("Luar biasa! Kamu memilih jalur aman menuju bukit bertanda bendera hijau.")
+  // Aktivitas 1: Simulasi Gempa
+  const handleSimulate = () => {
+    setIsShaking(true);
+    setTimeout(() => setIsShaking(false), 3000);
+  };
+
+  const handleAnswerStep1 = (isCorrect: boolean) => {
+    if (isCorrect) {
+      showFeedback(true, 'Hebat! 🌟 Gempa bumi membuat tanah dan bangunan bergetar.', () => {
+        setStep(2);
+        setSagaMessage('Ketika terjadi gempa, kita harus melindungi kepala dan tubuh. Susun gambarnya sesuai urutan yang benar ya!');
+      });
     } else {
-      speak("Hati-hati! Jalur ke arah pantai berbahaya karena bisa ada ombak besar. Ayo cari jalur yang tinggi.")
-      setTimeout(() => setPathChosen(null), 4000)
+      showFeedback(false, 'Ini kondisi normal. Coba pilih gambar rumah yang sedang bergetar!');
     }
-  }
+  };
+
+  // Aktivitas 2: Urutan Drop, Cover, Hold On
+  const handleSequence = (action: string) => {
+    if (!sequence.includes(action)) {
+      const newSeq = [...sequence, action];
+      setSequence(newSeq);
+      
+      if (newSeq.length === 3) {
+        if (newSeq[0] === 'Drop' && newSeq[1] === 'Cover' && newSeq[2] === 'HoldOn') {
+          showFeedback(true, 'Hebat! Bintang untukmu! 🌟 Gerakan perlindunganmu sudah benar.', () => {
+            setStep(3);
+            setSagaMessage('Jika gempa kuat atau berlangsung lama di daerah pantai, segera menuju tempat tinggi.');
+          });
+        } else {
+          showFeedback(false, 'Urutannya belum tepat. Ingat: Merunduk, Berlindung, Bertahan!');
+          setTimeout(() => setSequence([]), 2000);
+        }
+      }
+    }
+  };
+
+  // Aktivitas 3: Evakuasi
+  const handleEvacuation = (isSafe: boolean) => {
+    if (isSafe) {
+      showFeedback(true, 'Hebat! Kamu berhasil menuju tempat aman. 🌟', () => {
+        router.push('/stage3');
+      });
+    } else {
+      showFeedback(false, 'Jalur ini berbahaya! Jangan menunggu air tsunami terlihat. Segera jauhi pantai!');
+    }
+  };
 
   return (
-    <main className="min-h-screen bg-[#fcf5e5] text-[#18333a] font-sans pb-24">
-      {/* CSS Animasi Wiggle Lembut Khusus Gempa */}
-      <style dangerouslySetInnerHTML={{__html: `
-        @keyframes gentle-shake {
-          0%, 100% { transform: rotate(0deg); }
-          25% { transform: rotate(-3deg); }
-          75% { transform: rotate(3deg); }
-        }
-        .animate-gentle-shake {
-          animation: gentle-shake 1.5s ease-in-out infinite;
-        }
-      `}} />
+    <div className="min-h-screen bg-blue-50 p-8 flex flex-col items-center font-sans">
+      <h1 className="text-4xl font-extrabold text-blue-900 mb-6">Level 1: Evakuasi Virtual</h1>
 
-      {/* HEADER Navigasi (Tema Oranye Mitigasi) */}
-      <header className="bg-[#ed9817] text-white p-4 flex items-center gap-4 shadow-md sticky top-0 z-50">
-        <button 
-          onClick={() => router.push('/stage3')}
-          className="p-2 bg-white/20 rounded-full hover:bg-white/30 transition"
-          aria-label="Kembali ke menu"
-        >
-          <ArrowLeft size={28} />
-        </button>
-        <div className="flex-1">
-          <p className="text-sm font-bold opacity-90">Level 1: Gempa & Tsunami</p>
-          <h1 className="text-xl font-black">Evakuasi Virtual</h1>
-        </div>
-      </header>
-
-      <div className="max-w-4xl mx-auto p-4 md:p-8 mt-4">
+      <div className="w-full max-w-4xl bg-white p-8 rounded-3xl shadow-2xl flex flex-col relative overflow-hidden">
         
-        {/* =========================================
-            AKTIVITAS 1: TANDA GEMPA (Getaran)
-        ========================================= */}
+        {/* SAGA DIALOG BOX - Interaktif tanpa Alert */}
+        <div className={`p-6 rounded-2xl mb-8 flex items-center gap-6 border-4 transition-colors duration-300 ${
+          feedbackType === 'success' ? 'bg-green-100 border-green-500' : 
+          feedbackType === 'error' ? 'bg-red-100 border-red-500' : 'bg-blue-100 border-blue-400'
+        }`}>
+          <div className={`text-7xl bg-white p-2 rounded-full shadow-md ${feedbackType === 'success' ? 'animate-bounce' : feedbackType === 'error' ? 'animate-pulse' : ''}`}>
+            👦🏻
+          </div>
+          <div>
+            <h3 className="font-bold text-xl mb-1 text-blue-900">SAGA berkata:</h3>
+            <p className="text-2xl font-semibold text-gray-800">{sagaMessage}</p>
+          </div>
+        </div>
+
+        {/* AKTIVITAS 1: Mengenali Tanda-Tanda Gempa Bumi */}
         {step === 1 && (
-          <section className="flex flex-col items-center animate-in fade-in duration-700">
-            <div className="bg-white border-4 border-[#ed9817] rounded-3xl p-6 w-full text-center shadow-xl mb-8 min-h-[450px]">
-              
-              <button 
-                onClick={() => speak("Ada gempa bumi perlahan. Coba sentuh lampu dan pigura yang bergoyang.")}
-                className="mx-auto mb-4 bg-orange-100 text-orange-700 p-3 rounded-full"
-              >
-                <Volume2 size={32} />
-              </button>
-              
-              <h2 className="text-2xl md:text-3xl font-black text-[#d9484c] mb-2">Tanda-tanda Gempa</h2>
-              <p className="text-lg font-bold text-gray-600 mb-6">Sentuh benda yang bergoyang karena tanah bergetar</p>
-
-              {/* SIMULASI RUANGAN */}
-              <div className="relative w-full max-w-sm mx-auto h-64 bg-orange-50 border-4 border-orange-200 rounded-2xl p-4 flex flex-col justify-between items-center shadow-inner overflow-hidden mb-8">
-                
-                {/* Lampu (Bisa digoyang) */}
-                <button 
-                  onClick={() => handleFindItem('lampu')}
-                  disabled={foundItems.includes('lampu')}
-                  className={`absolute top-0 right-16 transition-all duration-300 ${foundItems.includes('lampu') ? 'text-green-500 scale-110' : 'text-gray-600 animate-gentle-shake hover:scale-105'}`}
-                >
-                  <div className="w-1 h-12 bg-gray-400 mx-auto"></div>
-                  <Lightbulb size={50} className={foundItems.includes('lampu') ? 'fill-green-200' : 'fill-yellow-100'} />
-                  {foundItems.includes('lampu') && <CheckCircle2 className="absolute top-14 -right-4 text-green-500 bg-white rounded-full" size={24} />}
-                </button>
-
-                {/* Pigura (Bisa digoyang) */}
-                <button 
-                  onClick={() => handleFindItem('pigura')}
-                  disabled={foundItems.includes('pigura')}
-                  className={`absolute top-16 left-10 transition-all duration-300 ${foundItems.includes('pigura') ? 'text-green-500 scale-110 rotate-6' : 'text-gray-500 animate-gentle-shake hover:scale-105'}`}
-                >
-                  <ImageIcon size={60} />
-                  {foundItems.includes('pigura') && <CheckCircle2 className="absolute -top-3 -right-3 text-green-500 bg-white rounded-full" size={24} />}
-                </button>
-
-                {/* Rumah/Dinding Standar */}
-                <Home size={120} className="text-orange-300 opacity-30 mt-auto" />
+          <div className="text-center bg-gray-50 p-6 rounded-2xl border-2 border-gray-200">
+            <div className="bg-white p-8 rounded-2xl mb-6 shadow-inner border-2 border-gray-100">
+              <div className={`text-8xl my-8 transition-transform ${isShaking ? 'animate-bounce' : ''}`}>
+                🏠
               </div>
+              <button onClick={handleSimulate} className="mb-4 px-8 py-4 bg-yellow-400 font-bold rounded-full text-xl shadow-md hover:scale-105 active:scale-95 transition-transform">
+                Simulasi Gempa
+              </button>
             </div>
 
-            {/* Tombol Lanjut (Muncul jika 2 benda sudah ditemukan) */}
-            {foundItems.length === 2 && (
-              <button 
-                onClick={() => setStep(2)}
-                className="flex items-center gap-2 bg-[#d9484c] text-white text-xl font-black py-4 px-10 rounded-full shadow-lg animate-bounce"
-              >
-                Lanjut Belajar Sikap Aman <ArrowRight />
+            <p className="mb-6 text-xl font-bold text-gray-700">Sentuh gambar yang menunjukkan kondisi gempa!</p>
+            <div className="flex justify-center gap-6">
+              <button onClick={() => handleAnswerStep1(false)} className="p-6 border-4 border-gray-300 bg-white rounded-2xl hover:bg-gray-100 w-1/2 transition-transform hover:scale-105">
+                <span className="text-6xl block mb-4">🏡</span> 
+                <span className="text-xl font-bold">Rumah Normal</span>
               </button>
-            )}
-          </section>
+              <button onClick={() => handleAnswerStep1(true)} className="p-6 border-4 border-blue-400 bg-blue-50 rounded-2xl hover:bg-blue-100 w-1/2 transition-transform hover:scale-105">
+                <span className="text-6xl block mb-4">🏚️</span> 
+                <span className="text-xl font-bold">Rumah Bergetar</span>
+              </button>
+            </div>
+          </div>
         )}
 
-        {/* =========================================
-            AKTIVITAS 2: PRAKTIK SIKAP AMAN (1-2-3)
-        ========================================= */}
+        {/* AKTIVITAS 2: Praktik Sikap Aman */}
         {step === 2 && (
-          <section className="flex flex-col items-center animate-in slide-in-from-right duration-500">
-            <div className="bg-white border-4 border-[#3b91ca] rounded-3xl p-6 w-full text-center shadow-xl mb-8 min-h-[480px]">
-              
-              <button 
-                onClick={() => speak("Sentuh gambar secara berurutan: Merunduk, Lindungi Kepala, lalu Bertahan.")}
-                className="mx-auto mb-4 bg-blue-100 text-blue-700 p-3 rounded-full"
-              >
-                <Volume2 size={32} />
-              </button>
-              
-              <h2 className="text-2xl md:text-3xl font-black text-[#173b63] mb-2">Saat Gempa Terjadi</h2>
-              <p className="text-lg font-bold text-gray-600 mb-6">Susun urutan sikap berlindung yang benar</p>
-
-              {/* SLOT JAWABAN */}
-              <div className="flex justify-center gap-4 mb-8">
-                {[0, 1, 2].map((idx) => {
-                  const hasAnswer = safetySequence[idx]
-                  return (
-                    <div key={`slot-${idx}`} className={`w-20 h-24 md:w-28 md:h-32 rounded-2xl border-4 flex flex-col items-center justify-center transition-all ${hasAnswer ? 'border-blue-500 bg-blue-50 scale-100' : 'border-dashed border-gray-300 bg-gray-50 scale-95'}`}>
-                      {hasAnswer === 1 && <><ArrowDown size={40} className="text-blue-600 mb-1" /><span className="font-bold text-xs md:text-sm">Merunduk</span></>}
-                      {hasAnswer === 2 && <><Shield size={40} className="text-blue-600 mb-1" /><span className="font-bold text-xs md:text-sm">Lindungi</span></>}
-                      {hasAnswer === 3 && <><Hand size={40} className="text-blue-600 mb-1" /><span className="font-bold text-xs md:text-sm">Bertahan</span></>}
-                      {!hasAnswer && <span className="text-3xl text-gray-300 font-black">{idx + 1}</span>}
-                    </div>
-                  )
-                })}
-              </div>
-
-              {/* TOMBOL PILIHAN (Diacak secara visual) */}
-              <div className="grid grid-cols-3 gap-3">
-                {/* Opsi Lindungi (2) */}
+          <div className="text-center bg-gray-50 p-6 rounded-2xl border-2 border-gray-200">
+            <div className="flex justify-center gap-6 mb-8">
+              {['Cover', 'HoldOn', 'Drop'].map((act) => (
                 <button 
-                  onClick={() => handleSafetyAction(2)}
-                  disabled={safetySequence.includes(2)}
-                  className={`flex flex-col items-center justify-center p-4 rounded-2xl border-4 transition-all ${safetySequence.includes(2) ? 'bg-gray-100 border-gray-200 opacity-40' : 'bg-white border-blue-200 hover:border-blue-400 active:scale-95 shadow-sm'}`}
+                  key={act} 
+                  onClick={() => handleSequence(act)}
+                  disabled={sequence.includes(act)}
+                  className={`w-48 h-48 text-2xl font-bold rounded-3xl border-4 flex flex-col items-center justify-center transition-all ${
+                    sequence.includes(act) 
+                      ? 'border-green-500 bg-green-100 scale-95 opacity-50' 
+                      : 'border-blue-300 bg-white hover:border-blue-500 hover:scale-105 shadow-lg'
+                  }`}
                 >
-                  <Shield size={40} className="text-orange-500 mb-2" />
-                  <span className="font-black text-sm md:text-base text-gray-700">Lindungi Kepala</span>
+                  <span className="text-7xl mb-4">{act === 'Drop' ? '🙇' : act === 'Cover' ? '🪑' : '✊'}</span>
+                  {act === 'Drop' ? 'Merunduk' : act === 'Cover' ? 'Berlindung' : 'Bertahan'}
                 </button>
-                
-                {/* Opsi Merunduk (1) */}
-                <button 
-                  onClick={() => handleSafetyAction(1)}
-                  disabled={safetySequence.includes(1)}
-                  className={`flex flex-col items-center justify-center p-4 rounded-2xl border-4 transition-all ${safetySequence.includes(1) ? 'bg-gray-100 border-gray-200 opacity-40' : 'bg-white border-blue-200 hover:border-blue-400 active:scale-95 shadow-sm'}`}
-                >
-                  <ArrowDown size={40} className="text-green-600 mb-2" />
-                  <span className="font-black text-sm md:text-base text-gray-700">Merunduk</span>
-                </button>
-
-                {/* Opsi Bertahan (3) */}
-                <button 
-                  onClick={() => handleSafetyAction(3)}
-                  disabled={safetySequence.includes(3)}
-                  className={`flex flex-col items-center justify-center p-4 rounded-2xl border-4 transition-all ${safetySequence.includes(3) ? 'bg-gray-100 border-gray-200 opacity-40' : 'bg-white border-blue-200 hover:border-blue-400 active:scale-95 shadow-sm'}`}
-                >
-                  <Hand size={40} className="text-purple-600 mb-2" />
-                  <span className="font-black text-sm md:text-base text-gray-700">Bertahan</span>
-                </button>
-              </div>
-
-              {/* FEEDBACK */}
-              <div className="mt-8 h-16 flex justify-center items-center">
-                {showSequenceFeedback === true && (
-                  <div className="flex items-center gap-2 text-green-600 font-black text-xl md:text-2xl bg-green-50 px-6 py-3 rounded-full border-2 border-green-200 animate-in zoom-in">
-                    <CheckCircle2 size={32} /> Urutan Benar!
-                  </div>
-                )}
-                {showSequenceFeedback === false && (
-                  <div className="flex items-center gap-2 text-red-500 font-black text-lg md:text-xl bg-red-50 px-6 py-3 rounded-full border-2 border-red-200 animate-in shake">
-                    <RotateCcw size={28} /> Masih kurang tepat
-                  </div>
-                )}
-              </div>
-
+              ))}
             </div>
 
-            {/* Tombol Lanjut (Muncul jika urutan 1-2-3 benar) */}
-            {showSequenceFeedback === true && (
-              <button 
-                onClick={() => setStep(3)}
-                className="flex items-center gap-2 bg-[#f2bd3d] text-[#123d75] text-xl font-black py-4 px-10 rounded-full shadow-lg animate-bounce"
-              >
-                Lanjut ke Rute Evakuasi <ArrowRight />
-              </button>
-            )}
-          </section>
+            {/* Kotak Hasil Susunan */}
+            <div className="bg-white p-6 rounded-2xl min-h-[120px] flex items-center justify-center gap-4 border-4 border-dashed border-gray-300">
+              {sequence.length === 0 ? (
+                <p className="text-gray-400 text-xl font-semibold">Sentuh gambar di atas untuk menyusun tindakan...</p>
+              ) : (
+                sequence.map((act, index) => (
+                  <div key={index} className="flex items-center gap-4">
+                    <span className="text-2xl font-bold text-white bg-blue-600 px-6 py-3 rounded-xl shadow-md animate-pulse">
+                      {act === 'Drop' ? '1. Merunduk' : act === 'Cover' ? '2. Berlindung' : '3. Bertahan'}
+                    </span>
+                    {index < sequence.length - 1 && <span className="text-3xl">➡️</span>}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         )}
 
-        {/* =========================================
-            AKTIVITAS 3: EVAKUASI KE DATARAN TINGGI
-        ========================================= */}
+        {/* AKTIVITAS 3: Evakuasi Virtual */}
         {step === 3 && (
-          <section className="flex flex-col items-center animate-in slide-in-from-right duration-500">
-            <div className="bg-white border-4 border-[#7db348] rounded-3xl p-6 w-full text-center shadow-xl mb-8 min-h-[480px]">
+          <div className="text-center bg-gray-50 p-6 rounded-2xl border-2 border-gray-200">
+            {/* Visualisasi Peta Interaktif */}
+            <div className="bg-white p-6 rounded-3xl mb-8 border-4 border-blue-200 shadow-inner">
+              <h3 className="text-2xl font-bold text-blue-900 mb-6">Peta Evakuasi Pesisir</h3>
               
-              <button 
-                onClick={() => speak("Gempa telah berhenti. Segera evakuasi diri. Pilih jalur menuju bukit berbendera hijau, jangan ke arah pantai.")}
-                className="mx-auto mb-4 bg-green-100 text-green-700 p-3 rounded-full"
-              >
-                <Volume2 size={32} />
-              </button>
-              
-              <h2 className="text-2xl md:text-3xl font-black text-[#5ea138] mb-2">Ayo Evakuasi!</h2>
-              <p className="text-lg font-bold text-gray-600 mb-8">Pilih jalur yang aman untuk menyelamatkan diri</p>
-
-              <div className="flex flex-col md:flex-row justify-center gap-6 mb-8">
-                
-                {/* JALUR SALAH (Menuju Pantai) */}
+              <div className="flex flex-col gap-6">
+                {/* Opsi Jalur Bahaya (Pantai) */}
                 <button 
-                  onClick={() => handleEvacuation('danger')}
-                  className={`relative w-full max-w-xs p-6 rounded-3xl border-4 transition-all duration-300 ${pathChosen === 'danger' ? 'border-red-500 bg-red-50 scale-95' : 'border-gray-200 hover:border-gray-400 bg-gray-50'}`}
+                  onClick={() => handleEvacuation(false)}
+                  className="w-full flex items-center justify-between p-6 bg-red-50 border-4 border-red-400 rounded-2xl hover:bg-red-100 hover:scale-[1.02] transition-transform"
                 >
-                  <div className="flex flex-col items-center gap-4">
-                    <Waves size={70} className="text-blue-500 animate-pulse" />
-                    <span className="font-black text-xl text-gray-700">Ke Arah Pantai</span>
+                  <div className="text-left">
+                    <span className="text-3xl font-extrabold text-red-700 block mb-2">Jalur Pantai 🏖️</span>
+                    <span className="text-lg text-red-600 font-semibold">Tetap berada di area pesisir laut</span>
                   </div>
-                  {pathChosen === 'danger' && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-white/80 rounded-2xl animate-in fade-in">
-                      <span className="text-red-600 font-black text-2xl rotate-12">Berbahaya!</span>
-                    </div>
-                  )}
+                  <span className="text-5xl">🛑</span>
                 </button>
 
-                {/* JALUR BENAR (Menuju Bukit/Titik Kumpul) */}
+                {/* Opsi Jalur Aman (Tempat Tinggi) */}
                 <button 
-                  onClick={() => handleEvacuation('safe')}
-                  className={`relative w-full max-w-xs p-6 rounded-3xl border-4 transition-all duration-300 ${pathChosen === 'safe' ? 'border-green-500 bg-green-100 scale-105 shadow-xl' : 'border-green-300 hover:border-green-400 bg-green-50 shadow-md'}`}
+                  onClick={() => handleEvacuation(true)}
+                  className="w-full flex items-center justify-between p-6 bg-green-50 border-4 border-green-500 rounded-2xl hover:bg-green-100 hover:scale-[1.02] transition-transform"
                 >
-                  <div className="flex flex-col items-center gap-4">
-                    <div className="relative">
-                      <MapPin size={80} className="text-green-600" />
-                      <Flag size={30} className="absolute top-2 left-1/2 -translate-x-1/2 text-white fill-green-600" />
-                    </div>
-                    <span className="font-black text-xl text-green-800">Ke Titik Kumpul (Tinggi)</span>
+                  <div className="text-left">
+                    <span className="text-3xl font-extrabold text-green-700 block mb-2">Jalur Bukit / Titik Kumpul ⛰️</span>
+                    <span className="text-lg text-green-600 font-semibold">Evakuasi ke tempat yang lebih tinggi</span>
                   </div>
+                  <span className="text-5xl">✅</span>
                 </button>
-
               </div>
             </div>
-
-            {/* Tombol Selesai Muncul Jika Pilih Jalur Aman */}
-            {pathChosen === 'safe' && (
-              <button 
-                onClick={() => {
-                  localStorage.setItem('nusar_stage3_progress', '2')
-                  router.push('/stage3')
-                }}
-                className="flex items-center gap-2 bg-[#7db348] text-white text-2xl font-black py-4 px-12 rounded-full shadow-lg animate-bounce"
-              >
-                Selesai Level 1!
-              </button>
-            )}
-          </section>
+          </div>
         )}
-
+        
       </div>
-    </main>
-  )
+    </div>
+  );
 }
