@@ -92,8 +92,19 @@ function RetellRound({ api, askAfter }: { api: RoundApi; askAfter: number }) {
 
   useMount(() => void api.instruct('Ayo ceritakan lagi! Ketuk kartu nomor satu sampai empat, berurutan.'))
 
+  const ask = () => {
+    setAsking(true)
+    void api.instruct(question)
+  }
+
   const tell = async (i: number) => {
     if (asking) return
+    // Semua kartu sudah diceritakan (mis. narasi terakhir disela ketukan lain):
+    // langsung lanjut ke pertanyaan agar ronde tidak macet.
+    if (told === HISTORY.length) {
+      ask()
+      return
+    }
     if (i < told) {
       void api.say(HISTORY[i].story)
       return
@@ -104,11 +115,8 @@ function RetellRound({ api, askAfter }: { api: RoundApi; askAfter: number }) {
     }
     api.sfx('pop')
     setTold(i + 1)
-    const finished = await api.say(HISTORY[i].story, 'good')
-    if (i === HISTORY.length - 1 && finished) {
-      setAsking(true)
-      void api.instruct(question)
-    }
+    await api.say(HISTORY[i].story, 'good')
+    if (i === HISTORY.length - 1) ask()
   }
 
   const options = useMemo(() => shuffle(HISTORY.filter((_, i) => i !== askAfter)), [askAfter])
