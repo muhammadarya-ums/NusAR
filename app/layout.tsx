@@ -1,7 +1,7 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
-import { UserProvider } from './context/UserContext' // <-- Import Provider
+import { UserProvider } from './context/UserContext'
+import AppServices from '@/components/system/AppServices'
 
 export const metadata: Metadata = {
   title: 'NusAR | Explore, Learn, Imagine',
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
         alt: 'NusAR Logo',
       },
     ],
-    locale: 'en_US',
+    locale: 'id_ID',
     type: 'website',
   },
   twitter: {
@@ -45,13 +45,12 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
+    <html lang="id">
       <body className="antialiased">
-        {/* Bungkus aplikasi dengan UserProvider agar state bisa diakses global */}
         <UserProvider>
           {children}
         </UserProvider>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        <AppServices />
       </body>
     </html>
   )

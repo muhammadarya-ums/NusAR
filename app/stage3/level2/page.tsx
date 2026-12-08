@@ -1,265 +1,273 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import { Volume2, ArrowLeft, ArrowRight, Waves, Zap, AlertTriangle, ArrowUp, Navigation, Trash2, HelpCircle } from 'lucide-react'
+/**
+ * Unit 3 · Level 2 — "Jalur Aman Banjir Rob" (Kenjeran)
+ * Indikator: menunjukkan titik berbahaya saat banjir rob & memilih jalur aman.
+ * Merah hanya untuk penanda bahaya, hijau untuk aman (konsisten, E-Modul O.2).
+ *
+ * Ronde 1  Titik Bahaya : temukan 3 titik bahaya di jalan yang tergenang.
+ * Ronde 2  Pilih Aman   : pilih jalan & tindakan yang aman.
+ * Ronde 3  Ke Posko     : jalan ke posko pengungsian lewat jalan yang kering.
+ */
+import { useCallback, useMemo, useState } from 'react'
+import GameShell from '@/components/game/GameShell'
+import { Emo, House, MascotToken, Tree } from '@/components/game/art'
+import { ChoiceGrid, GridMaze, HazardScene, type CellCheck, type Hotspot, type Pos } from '@/components/game/mechanics'
+import { RainScenery, THEMES } from '@/components/game/scenery'
+import type { RoundApi, RoundDef } from '@/components/game/types'
+import { shuffle } from '@/lib/game/scoring'
+import { useMount } from '@/lib/hooks'
 
-export default function Level2BanjirRob() {
-  const router = useRouter()
-  // step 1: Animasi & Kuis Gambar, step 2: Identifikasi 4 Bahaya, step 3: Pilih Jalur
-  const [step, setStep] = useState(1)
-  
-  // State Aktivitas 1
-  const [waterRising, setWaterRising] = useState(false)
-  const [waterFinished, setWaterFinished] = useState(false)
-  
-  // State Aktivitas 2
-  const [foundHazards, setFoundHazards] = useState<string[]>([])
+// ---------------------------------------------------------------------------
+// Ilustrasi
+// ---------------------------------------------------------------------------
 
-  // State Aktivitas 3
-  const [pathChosen, setPathChosen] = useState<string | null>(null)
+function FloodStreet() {
+  return (
+    <svg viewBox="0 0 160 100" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
+      <rect width="160" height="100" fill="#c9dbe8" />
+      <g fill="#9fb7c9">
+        <path d="M0 58 V30 L14 20 L28 30 V58 Z" />
+        <rect x="30" y="34" width="24" height="24" />
+        <path d="M96 58 V32 L110 22 L124 32 V58 Z" />
+        <rect x="126" y="36" width="34" height="22" />
+      </g>
+      <rect y="54" width="160" height="46" fill="#5b9cc4" opacity=".85" />
+      {[62, 72, 82, 92].map((y, i) => (
+        <path key={y} d={`M${i % 2 ? -8 : 0} ${y} q8 -3 16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0`} fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="1.2" />
+      ))}
+    </svg>
+  )
+}
 
-  // State Interaksi SAGA
-  const [sagaMessage, setSagaMessage] = useState('Perhatikan jalanannya. Apakah masih bisa dilewati?')
-  const [feedbackType, setFeedbackType] = useState<'normal' | 'success' | 'error'>('normal')
+function FallenWire() {
+  return (
+    <svg viewBox="0 0 60 100" className="h-full w-full" aria-hidden="true">
+      <rect x="22" y="4" width="7" height="92" rx="2" fill="#6b7280" />
+      <rect x="10" y="10" width="32" height="5" rx="2" fill="#4b5563" />
+      <path d="M40 13 Q52 40 44 70 Q40 84 50 92" fill="none" stroke="#111827" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M44 74 l6 -8 l-2 7 l6 -2 l-8 10 l2 -7 z" fill="#facc15" stroke="#a16207" strokeWidth="1" />
+    </svg>
+  )
+}
 
-  const speak = (text: string, rate = 0.85) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = 'id-ID'
-      utterance.rate = rate 
-      window.speechSynthesis.speak(utterance)
-    }
-  }
+function Whirl() {
+  return (
+    <svg viewBox="0 0 100 60" className="h-full w-full" aria-hidden="true">
+      <ellipse cx="50" cy="30" rx="44" ry="22" fill="#2f6f99" opacity=".8" />
+      <path d="M50 30 m-30 0 a30 14 0 1 1 30 14 a20 9 0 1 1 -14 -9 a10 5 0 1 1 10 4" fill="none" stroke="#e0f2fe" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  )
+}
 
-  // Fungsi helper untuk SAGA Feedback inline
-  const showFeedback = (isSuccess: boolean, message: string, nextAction?: () => void) => {
-    setFeedbackType(isSuccess ? 'success' : 'error')
-    setSagaMessage(message)
-    speak(message)
-    
-    if (isSuccess && nextAction) {
-      setTimeout(() => {
-        nextAction()
-        setFeedbackType('normal')
-      }, 3500)
-    } else if (!isSuccess) {
-      setTimeout(() => setFeedbackType('normal'), 3000)
-    }
-  }
+function Current() {
+  return (
+    <svg viewBox="0 0 100 60" className="h-full w-full" aria-hidden="true">
+      {[14, 30, 46].map((y) => (
+        <g key={y} fill="none" stroke="#e0f2fe" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+          <path d={`M6 ${y} q12 -8 24 0 t24 0 t24 0`} />
+          <path d={`M80 ${y - 6} l10 6 l-10 6`} />
+        </g>
+      ))}
+    </svg>
+  )
+}
 
-  // --- LOGIKA AKTIVITAS 1 (Air Naik & Kuis) ---
-  const handleRiseWater = () => {
-    setWaterRising(true)
-    speak("Air laut mulai naik dan menggenangi jalan.")
-    
-    setTimeout(() => {
-      setWaterFinished(true)
-      setSagaMessage("Air naik dan menggenangi jalan. Ini adalah banjir rob. Coba pilih gambar jalan yang mengalami banjir rob!")
-      speak("Air naik dan menggenangi jalan. Ini adalah banjir rob. Coba pilih gambar jalan yang mengalami banjir rob!")
-    }, 3500)
-  }
+function StiltHouse() {
+  return (
+    <div className="flex h-full w-full flex-col">
+      <div className="min-h-0 flex-[3]"><House roof="#0f766e" door="#b45309" /></div>
+      <div className="flex flex-1 justify-around px-[22%]">
+        {[0, 1, 2].map((i) => <span key={i} className="w-[10%] bg-[#7a4a1e]" />)}
+      </div>
+    </div>
+  )
+}
 
-  const handleAnswerStep1 = (isCorrect: boolean) => {
-    if (isCorrect) {
-      showFeedback(true, 'Hebat! 🌟 Kamu sudah bisa mengenali banjir rob.', () => {
-        setStep(2)
-        setSagaMessage('Jangan mendekati genangan yang berbahaya! Sentuh 4 benda atau tempat yang berbahaya.')
-      })
-    } else {
-      showFeedback(false, 'Itu jalanan yang normal. Coba pilih gambar yang ada genangan airnya!')
-    }
-  }
+const SPOTS: Hotspot[] = [
+  { id: 'kabel', hazard: true, label: 'Kabel listrik jatuh ke air', x: 4, y: 12, w: 14, h: 66, art: <FallenWire />, say: 'Betul! Kabel listrik di air sangat berbahaya. Jangan didekati, beri tahu orang dewasa.' },
+  { id: 'got', hazard: true, label: 'Lubang got tertutup air', x: 40, y: 72, w: 18, h: 18, art: <Whirl />, say: 'Betul! Ada lubang got di bawah air. Kita bisa terperosok.' },
+  { id: 'arus', hazard: true, label: 'Arus air yang deras', x: 66, y: 58, w: 20, h: 16, art: <Current />, say: 'Betul! Arus air yang deras bisa menyeret kita.' },
+  { id: 'rumah', hazard: false, label: 'Rumah panggung', x: 78, y: 10, w: 18, h: 44, art: <StiltHouse />, say: 'Itu rumah panggung, aman dari air. Cari yang berbahaya, ya.' },
+  { id: 'perahu', hazard: false, label: 'Perahu tim penolong', x: 22, y: 50, w: 14, h: 18, art: <Emo>🚣</Emo>, say: 'Itu perahu tim penolong. Mereka membantu kita. Cari yang lain, ya.' },
+  { id: 'pohon', hazard: false, label: 'Pohon', x: 48, y: 14, w: 14, h: 40, art: <Tree />, say: 'Itu pohon. Coba cari yang berbahaya.' },
+]
 
-  // --- LOGIKA AKTIVITAS 2 (Identifikasi 4 Bahaya) ---
-  const hazardsList = [
-    { id: 'kabel', label: 'Kabel Listrik', msg: 'Jangan disentuh atau didekati!', icon: <Zap size={40} className="text-yellow-500" /> },
-    { id: 'selokan', label: 'Selokan Terbuka', msg: 'Jangan berjalan di dekatnya!', icon: <div className="w-10 h-10 rounded-full bg-black"></div> },
-    { id: 'lubang', label: 'Lubang Jalan', msg: 'Jangan menerobos genangan yang tidak diketahui kedalamannya!', icon: <HelpCircle size={40} className="text-gray-800" /> },
-    { id: 'sampah', label: 'Tumpukan Sampah', msg: 'Jangan bermain atau menyentuh air banjir!', icon: <Trash2 size={40} className="text-gray-700" /> },
-  ]
+function HuntRound({ api }: { api: RoundApi }) {
+  useMount(() => void api.instruct('Air laut naik ke jalan. Ini namanya banjir rob. Ketuk tiga hal yang berbahaya!'))
+  return (
+    <div className="flex w-full px-3 py-1">
+      <HazardScene api={api} spots={SPOTS} required={3} background={<FloodStreet />} onDone={() => api.complete('Hebat! Kamu menemukan semua titik bahaya. Kita harus menjauhinya.')} />
+    </div>
+  )
+}
 
-  const handleHazard = (hazard: typeof hazardsList[0]) => {
-    if (!foundHazards.includes(hazard.id)) {
-      const newHazards = [...foundHazards, hazard.id]
-      setFoundHazards(newHazards)
-      
-      showFeedback(false, `Peringatan: ${hazard.msg}`)
+// ---------------------------------------------------------------------------
+// Ronde 2 — Pilih yang Aman
+// ---------------------------------------------------------------------------
 
-      if (newHazards.length === 4) {
-        setTimeout(() => {
-          showFeedback(true, "Hebat! Kamu sudah tahu apa saja yang harus dijauhi.", () => {
-            setStep(3)
-            setSagaMessage("Ayo bantu SAGA mencari jalan yang aman!")
-          })
-        }, 3000)
-      }
-    }
-  }
+function RoadPicture({ flooded }: { flooded: boolean }) {
+  return (
+    <svg viewBox="0 0 120 80" className="h-full w-full rounded-2xl" aria-hidden="true">
+      <rect width="120" height="80" fill="#cfe3ef" />
+      <path d={flooded ? 'M0 80 L40 34 L80 34 L120 80 Z' : 'M0 80 L44 30 L76 30 L120 80 Z'} fill={flooded ? '#8a8f98' : '#9ca3af'} />
+      {flooded ? (
+        <>
+          <rect y="44" width="120" height="36" fill="#5b9cc4" opacity=".9" />
+          <path d="M0 52 q10 -4 20 0 t20 0 t20 0 t20 0 t20 0 t20 0" fill="none" stroke="#e0f2fe" strokeWidth="2" />
+          <path d="M0 64 q10 -4 20 0 t20 0 t20 0 t20 0 t20 0 t20 0" fill="none" stroke="#e0f2fe" strokeWidth="2" />
+          <rect x="88" y="30" width="5" height="22" fill="#6b7280" />
+          <rect x="82" y="22" width="18" height="10" rx="2" fill="#fff" stroke="#6b7280" />
+        </>
+      ) : (
+        <>
+          <path d="M60 32 L60 80" stroke="#fff" strokeWidth="2" strokeDasharray="5 5" />
+          <rect x="0" y="66" width="120" height="14" fill="#5b9cc4" opacity=".5" />
+          <circle cx="16" cy="44" r="10" fill="#4cb85a" />
+          <circle cx="104" cy="44" r="10" fill="#4cb85a" />
+        </>
+      )}
+    </svg>
+  )
+}
 
-  // --- LOGIKA AKTIVITAS 3 (Pilih Jalur Merah vs Hijau) ---
-  const handleChoosePath = (choice: string) => {
-    setPathChosen(choice)
-    if (choice === 'hijau') {
-      showFeedback(true, "Hebat! 🌟 Kamu berhasil menuju tempat aman.", () => {
-        router.push('/stage3')
-      })
-    } else {
-      showFeedback(false, "Hati-hati! Jalan ini tergenang air dan berbahaya. Coba cari jalan lain.")
-      setTimeout(() => setPathChosen(null), 3500)
-    }
-  }
+const ACTIONS = [
+  { id: 'tinggi', safe: true, label: 'Pergi ke tempat tinggi bersama orang dewasa', emoji: '⛰️', why: '' },
+  { id: 'main', safe: false, label: 'Bermain air banjir', emoji: '🤽', why: 'Air banjir kotor dan bisa ada arus. Jangan bermain di air banjir, ya.' },
+  { id: 'mainan', safe: false, label: 'Berenang mengambil mainan', emoji: '🧸', why: 'Mainan bisa diambil nanti. Keselamatan kita lebih penting.' },
+]
+
+function ChooseRound({ api, dryFirst }: { api: RoundApi; dryFirst: boolean }) {
+  const [step, setStep] = useState(0)
+  const roads = dryFirst ? [{ id: 'kering', flooded: false }, { id: 'banjir', flooded: true }] : [{ id: 'banjir', flooded: true }, { id: 'kering', flooded: false }]
+  const actions = useMemo(() => shuffle(ACTIONS), [])
+  useMount(() => void api.instruct('Kita mau pulang. Jalan mana yang aman dilewati?'))
 
   return (
-    <main className="min-h-screen bg-cyan-50 font-sans pb-24 flex flex-col items-center">
-      
-      {/* HEADER Navigasi */}
-      <header className="w-full bg-[#3b91ca] text-white p-4 flex items-center gap-4 shadow-md sticky top-0 z-50">
-        <button onClick={() => router.push('/stage3')} className="p-2 bg-white/20 rounded-full hover:bg-white/30 transition">
-          <ArrowLeft size={28} />
-        </button>
-        <div>
-          <h1 className="text-xl font-black">Level 2: Banjir Rob</h1>
-        </div>
-      </header>
+    <div className="flex w-full flex-col items-center justify-center gap-3 px-3">
+      {step === 0 ? (
+        <ChoiceGrid
+          key="road"
+          api={api}
+          options={roads}
+          getKey={(o) => o.id}
+          isCorrect={(o) => !o.flooded}
+          wrongText={() => 'Jalan itu tergenang air. Kita tidak tahu ada lubang atau tidak. Pilih jalan yang kering.'}
+          ariaLabel={(o) => (o.flooded ? 'Jalan tergenang air' : 'Jalan yang lebih tinggi dan kering')}
+          className="flex flex-wrap justify-center gap-4"
+          optionClassName="aspect-[3/2] w-[min(42vw,240px)] p-1.5"
+          renderOption={(o) => <RoadPicture flooded={o.flooded} />}
+          onCorrect={() =>
+            void api.good('Betul! Jalan yang lebih tinggi dan kering lebih aman.').then(() =>
+              api.after(300, () => {
+                setStep(1)
+                void api.instruct('Air terus naik. Apa yang sebaiknya kita lakukan?')
+              }),
+            )
+          }
+        />
+      ) : (
+        <ChoiceGrid
+          key="action"
+          api={api}
+          options={actions}
+          getKey={(o) => o.id}
+          isCorrect={(o) => o.safe}
+          wrongText={(o) => o.why}
+          ariaLabel={(o) => o.label}
+          className="flex flex-wrap justify-center gap-3"
+          optionClassName="flex w-[128px] flex-col items-center p-2 sm:w-[160px]"
+          renderOption={(o) => (
+            <>
+              <div className="h-16 w-16 sm:h-20 sm:w-20"><Emo>{o.emoji}</Emo></div>
+              <p className="mt-1 text-center text-xs font-extrabold leading-tight sm:text-sm">{o.label}</p>
+            </>
+          )}
+          onCorrect={() => api.complete('Betul! Pergi ke tempat yang tinggi bersama orang dewasa.')}
+        />
+      )}
+    </div>
+  )
+}
 
-      <div className="w-full max-w-4xl p-6 mt-6">
-        
-        {/* SAGA DIALOG BOX */}
-        <div className={`p-6 rounded-3xl mb-8 flex items-center gap-6 border-4 shadow-lg transition-colors duration-300 ${
-          feedbackType === 'success' ? 'bg-green-100 border-green-500' : 
-          feedbackType === 'error' ? 'bg-red-100 border-red-500' : 'bg-white border-blue-400'
-        }`}>
-          <div className={`text-7xl bg-gray-50 p-2 rounded-full shadow-md ${feedbackType === 'success' ? 'animate-bounce' : feedbackType === 'error' ? 'animate-pulse' : ''}`}>
-            👦🏻
+// ---------------------------------------------------------------------------
+// Ronde 3 — Ke Posko
+// ---------------------------------------------------------------------------
+
+// '.' jalan kering · '~' air dalam (bahaya) · 'H' rumah · 'T' pohon · 'S' mulai · 'G' posko
+const MAPS = [
+  ['S.~~TH', 'H.~.HT', 'T...~~', 'H~~.~H', 'TH~..G'],
+  ['HT~~.G', 'S.~T.H', 'H..~.T', 'T~...~', 'HT~~~H'],
+]
+
+function find(map: string[], ch: string): Pos {
+  const r = map.findIndex((row) => row.includes(ch))
+  return { r, c: map[r].indexOf(ch) }
+}
+
+function FloodTile({ ch }: { ch: string }) {
+  if (ch === '~') return <div className="h-full w-full bg-[#4f93bd]" style={{ backgroundImage: 'radial-gradient(ellipse at 50% 120%, rgba(255,255,255,.4) 20%, transparent 22%)', backgroundSize: '20px 12px' }} />
+  if (ch === 'H') return <div className="h-full w-full bg-[#9cc8a0] p-[6%]"><House roof="#475569" /></div>
+  if (ch === 'T') return <div className="h-full w-full bg-[#9cc8a0] p-[6%]"><Tree /></div>
+  return <div className="h-full w-full bg-[#d6d0c4]" style={{ boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.4)' }} />
+}
+
+function PoskoRound({ api, map }: { api: RoundApi; map: string[] }) {
+  const start = useMemo(() => find(map, 'S'), [map])
+  const goal = useMemo(() => find(map, 'G'), [map])
+  useMount(() => void api.instruct('Ayo ke posko pengungsian! Lewati jalan yang kering saja, jangan masuk ke air yang dalam.'))
+  const check = useCallback(
+    (p: Pos): CellCheck => {
+      const ch = map[p.r][p.c]
+      if (ch === '~') return { ok: false, reason: 'danger', message: 'Airnya dalam di sana. Cari jalan yang kering, ya.' }
+      if (ch === 'H' || ch === 'T') return { ok: false, reason: 'wall' }
+      return { ok: true }
+    },
+    [map],
+  )
+  return (
+    <div className="flex w-full items-center justify-center px-3 py-1">
+      <GridMaze
+        api={api}
+        rows={map.length}
+        cols={map[0].length}
+        start={start}
+        goal={goal}
+        check={check}
+        renderCell={(p) => <FloodTile ch={map[p.r][p.c]} />}
+        goalNode={
+          <div className="relative h-full w-full">
+            <Emo>⛺</Emo>
+            <span className="absolute -top-1 left-1/2 -translate-x-1/2 rounded bg-[#16a34a] px-1 text-[9px] font-extrabold text-white">POSKO</span>
           </div>
-          <div>
-            <h3 className="font-bold text-xl mb-1 text-blue-900 flex items-center gap-2">
-              SAGA berkata: 
-              <button onClick={() => speak(sagaMessage)} className="p-2 bg-blue-100 text-blue-700 rounded-full hover:bg-blue-200">
-                <Volume2 size={20} />
-              </button>
-            </h3>
-            <p className="text-2xl font-semibold text-gray-800">{sagaMessage}</p>
-          </div>
-        </div>
-        
-        {/* AKTIVITAS 1: TANDA BANJIR ROB & KUIS */}
-        {step === 1 && (
-          <section className="bg-white border-2 border-gray-200 rounded-3xl p-8 text-center shadow-xl mb-8">
-            <h2 className="text-3xl font-black text-cyan-800 mb-6">1. Mengenali Banjir Rob</h2>
+        }
+        player={<MascotToken who="cak" ring="#2f80ed" />}
+        onArrive={() => api.complete('Sampai di posko! Di sini kita aman dan kering.')}
+      />
+    </div>
+  )
+}
 
-            {/* Animasi Jalan Tergenang */}
-            <div className="relative w-full max-w-md mx-auto h-64 bg-gray-200 border-4 border-gray-400 rounded-2xl overflow-hidden shadow-inner mb-8">
-              <div className="absolute top-0 left-0 w-full h-1/2 bg-blue-50"></div>
-              <div className="absolute bottom-0 left-0 w-full h-1/2 bg-gray-500 flex items-center justify-center">
-                <div className="w-full border-t-4 border-dashed border-white opacity-50"></div>
-              </div>
-              <div 
-                className="absolute bottom-0 left-0 w-full bg-blue-500/80 transition-all duration-[3000ms] ease-in-out border-t-4 border-blue-400 flex items-start justify-center pt-2"
-                style={{ height: waterRising ? '60%' : '0%' }}
-              >
-                {waterRising && <Waves size={40} className="text-white opacity-60 animate-pulse" />}
-              </div>
-            </div>
+function createRounds(): RoundDef[] {
+  const map = MAPS[Math.floor(Math.random() * MAPS.length)]
+  const dryFirst = Math.random() < 0.5
+  return [
+    { id: 'hunt', title: 'Titik Bahaya', render: (api) => <HuntRound api={api} /> },
+    { id: 'choose', title: 'Pilih yang Aman', render: (api) => <ChooseRound api={api} dryFirst={dryFirst} /> },
+    { id: 'posko', title: 'Ke Posko', render: (api) => <PoskoRound api={api} map={map} /> },
+  ]
+}
 
-            {!waterFinished ? (
-              <button 
-                onClick={handleRiseWater}
-                disabled={waterRising}
-                className={`text-xl font-black py-4 px-10 rounded-full shadow-lg transition-transform ${waterRising ? 'bg-gray-400 text-white scale-95' : 'bg-cyan-600 text-white hover:scale-105 active:scale-95'}`}
-              >
-                {waterRising ? 'Air sedang naik...' : 'Simulasi Air Naik'}
-              </button>
-            ) : (
-              <div className="mt-8">
-                <div className="flex justify-center gap-6">
-                  <button onClick={() => handleAnswerStep1(false)} className="p-6 border-4 border-gray-300 bg-gray-50 rounded-2xl hover:bg-gray-100 w-1/2 transition-transform hover:scale-105">
-                    <div className="h-24 bg-gray-400 rounded-lg mb-4 flex items-center justify-center">
-                      <div className="w-full border-t-4 border-dashed border-white opacity-50"></div>
-                    </div>
-                    <span className="text-xl font-bold">Jalan Kering</span>
-                  </button>
-                  <button onClick={() => handleAnswerStep1(true)} className="p-6 border-4 border-blue-400 bg-blue-50 rounded-2xl hover:bg-blue-100 w-1/2 transition-transform hover:scale-105">
-                     <div className="h-24 bg-blue-500 rounded-lg mb-4 flex flex-col items-center justify-center relative overflow-hidden">
-                       <Waves size={40} className="text-white opacity-80 animate-pulse" />
-                     </div>
-                    <span className="text-xl font-bold">Jalan Tergenang</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* AKTIVITAS 2: IDENTIFIKASI BAHAYA */}
-        {step === 2 && (
-          <section className="bg-white border-2 border-gray-200 rounded-3xl p-8 text-center shadow-xl mb-8">
-            <h2 className="text-3xl font-black text-cyan-800 mb-6">2. Objek Berbahaya Saat Banjir</h2>
-
-            <div className="grid grid-cols-2 gap-6 mb-8">
-              {hazardsList.map((hazard) => (
-                <button 
-                  key={hazard.id}
-                  onClick={() => handleHazard(hazard)}
-                  disabled={foundHazards.includes(hazard.id)}
-                  className={`relative p-6 rounded-2xl border-4 transition-all duration-300 flex flex-col items-center justify-center gap-4 ${
-                    foundHazards.includes(hazard.id) 
-                      ? 'bg-red-50 border-red-500 opacity-80 scale-95' 
-                      : 'bg-gray-50 border-gray-300 hover:border-red-300 hover:scale-105 hover:bg-red-50/30'
-                  }`}
-                >
-                  <div className={`p-4 rounded-full border-4 ${foundHazards.includes(hazard.id) ? 'bg-red-100 border-red-400' : 'bg-white border-gray-300'}`}>
-                    {foundHazards.includes(hazard.id) ? <AlertTriangle size={40} className="text-red-600 animate-pulse" /> : hazard.icon}
-                  </div>
-                  <span className={`font-black text-lg ${foundHazards.includes(hazard.id) ? 'text-red-700' : 'text-gray-700'}`}>
-                    {hazard.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-center gap-2 text-xl font-bold text-gray-500 bg-gray-100 p-4 rounded-xl">
-              Bahaya ditemukan: <span className="text-red-600 text-3xl">{foundHazards.length}</span> / 4
-            </div>
-          </section>
-        )}
-
-        {/* AKTIVITAS 3: MEMILIH JALUR AMAN */}
-        {step === 3 && (
-          <section className="bg-white border-2 border-gray-200 rounded-3xl p-8 text-center shadow-xl mb-8">
-            <h2 className="text-3xl font-black text-cyan-800 mb-6">3. Pilih Jalur Aman</h2>
-            
-            <div className="flex flex-col md:flex-row justify-center gap-8 mb-8">
-              
-              {/* JALUR MERAH (Tergenang) */}
-              <button 
-                onClick={() => handleChoosePath('merah')}
-                className="w-full flex flex-col items-center p-8 bg-red-50 border-4 border-red-500 rounded-3xl hover:bg-red-100 hover:scale-105 transition-transform"
-              >
-                <div className="text-6xl mb-4">🛑</div>
-                <h3 className="text-2xl font-black text-red-700 mb-2">Jalur Merah</h3>
-                <p className="text-lg font-bold text-red-600">Jalan tergenang air banjir</p>
-                <Waves size={40} className="text-red-500 mt-4" />
-              </button>
-
-              {/* JALUR HIJAU (Aman) */}
-              <button 
-                onClick={() => handleChoosePath('hijau')}
-                className="w-full flex flex-col items-center p-8 bg-green-50 border-4 border-green-500 rounded-3xl hover:bg-green-100 hover:scale-105 transition-transform"
-              >
-                <div className="text-6xl mb-4">✅</div>
-                <h3 className="text-2xl font-black text-green-700 mb-2">Jalur Hijau</h3>
-                <p className="text-lg font-bold text-green-600">Jalan lebih kering dan aman</p>
-                <ArrowUp size={40} className="text-green-500 mt-4" />
-              </button>
-
-            </div>
-          </section>
-        )}
-
-      </div>
-    </main>
+export default function Unit3Level2() {
+  return (
+    <GameShell
+      levelId="u3-l2"
+      mascot="cak"
+      theme={THEMES.flood}
+      scenery={<RainScenery />}
+      cover={<FloodStreet />}
+      intro="Di pesisir Kenjeran, air laut kadang naik ke jalan. Namanya banjir rob. Ayo belajar mengenali bahaya dan memilih jalur yang aman!"
+      createRounds={createRounds}
+    />
   )
 }

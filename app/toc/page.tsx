@@ -1,12 +1,11 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { BookOpen, Check, ChevronRight, Circle, Menu, Star, X } from 'lucide-react'
 import { useUser } from '../context/UserContext'
-import { App } from '@capacitor/app'
-import { Capacitor, PluginListenerHandle } from '@capacitor/core'
+import { actions, useActiveProfile } from '@/lib/store'
 
 const introRows = [
   ['1', 'Kata Pengantar', 'Pengenalan E-Modul NusAR', '/pendahuluan'],
@@ -81,29 +80,8 @@ function Section({
 export default function Page() {
   const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
-  const [completedPages, setCompletedPages] = useState<number[]>([])
-
   const { user, addProgress } = useUser()
-
-  useEffect(() => {
-    const savedProgress = localStorage.getItem('nusar_toc_progress')
-    if (savedProgress) {
-      setCompletedPages(JSON.parse(savedProgress))
-    }
-
-    // Capacitor Hardware Back Button Handler
-    if (Capacitor.isNativePlatform()) {
-      const backButtonListener = App.addListener('backButton', () => {
-        // Karena ini di halaman Daftar Isi (TOC), kembali ke Home (/)
-        router.push('/')
-      })
-
-      // Cleanup listener saat komponen di-unmount
-      return () => {
-        backButtonListener.then((listener: PluginListenerHandle) => listener.remove())
-      }
-    }
-  }, [router])
+  const completedPages = useActiveProfile().tocPages
 
   const handleMarkAsRead = (pageStr: string, moduleName: string) => {
     const newPages: number[] = []
@@ -117,11 +95,7 @@ export default function Page() {
       newPages.push(Number(pageStr))
     }
 
-    setCompletedPages((prev) => {
-      const updatedArray = Array.from(new Set([...prev, ...newPages]))
-      localStorage.setItem('nusar_toc_progress', JSON.stringify(updatedArray))
-      return updatedArray
-    })
+    actions.markTocPages(newPages.filter((n) => Number.isFinite(n)))
 
     if (user && addProgress) {
       addProgress(moduleName)
@@ -152,7 +126,7 @@ export default function Page() {
            <div className="relative w-full rounded-[2rem] overflow-hidden shadow-md mx-auto max-w-[320px] md:max-w-full group">
              {/* Gambar Portrait untuk HP (Mobile) */}
              <Image 
-               src="/images/main-toc-l.png" 
+               src="/images/main-toc-l.webp" 
                alt="Belajar bareng Cak dan Ning!" 
                width={400}
                height={600}
@@ -161,7 +135,7 @@ export default function Page() {
              />
              {/* Gambar Landscape untuk Desktop/Tablet */}
              <Image 
-               src="/images/main-toc-p.png" 
+               src="/images/main-toc-p.webp" 
                alt="Belajar bareng Cak dan Ning!" 
                width={800}
                height={500}

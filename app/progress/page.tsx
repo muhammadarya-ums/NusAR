@@ -115,7 +115,7 @@ export default function ProgressPage() {
                       <div className="flex-1">
                         <h3 className="font-bold text-slate-800 text-lg">{item.moduleName}</h3>
                         <p className="text-sm font-semibold text-slate-400 flex items-center gap-1.5 mt-1">
-                          <Sparkles size={14} className="text-yellow-400" /> Hari ini, pukul {item.timestamp}
+                          <Sparkles size={14} className="text-yellow-400" /> {item.timestamp}
                         </p>
                       </div>
                     </div>

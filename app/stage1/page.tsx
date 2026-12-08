@@ -1,7 +1,11 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import LevelStars from '@/components/hub/LevelStars'
+import { speech } from '@/lib/audio/speech'
+import { getUnit, type LevelId } from '@/lib/catalog'
+import { completedCount, useActiveProfile } from '@/lib/store'
 import Image from 'next/image'
 import { Ear, Eye, Volume2, ChevronLeft, ChevronRight, Waves } from 'lucide-react'
 
@@ -12,7 +16,7 @@ const levels = [
     color: 'blue', 
     label: 'Bilangan', 
     desc: 'Kampung Nelayan Kenjeran', 
-    imageUrl: '/images/boat.png',
+    imageUrl: '/game/boat.webp',
     path: '/stage1/level1'
   },
   { 
@@ -20,7 +24,7 @@ const levels = [
     color: 'orange', 
     label: 'Operasi Hitung', 
     desc: 'Pasar Ikan Kenjeran', 
-    imageUrl: '/images/pasar-ikan.png', // Placeholder gambar level 2
+    imageUrl: '/game/market.webp', // Placeholder gambar level 2
     path: '/stage1/level2'
   },
   { 
@@ -28,7 +32,7 @@ const levels = [
     color: 'green', 
     label: 'Berhitung Berkelompok', 
     desc: 'Batik Semanggi', 
-    imageUrl: '/images/batik-semanggi.png', // Placeholder gambar level 3
+    imageUrl: '/game/batik.webp', // Placeholder gambar level 3
     path: '/stage1/level3'
   },
 ]
@@ -61,7 +65,7 @@ function Mascots() {
         }}
       >
         <Image 
-          src="/images/cak dan ning.png" 
+          src="/images/cak-dan-ning.webp" 
           alt="Cak dan Ning Surabaya"
           fill
           className="object-cover object-top"
@@ -78,42 +82,21 @@ function Mascots() {
 
 export default function Page() {
   const router = useRouter()
-  const [completed, setCompleted] = useState(1)
   const [active, setActive] = useState(1)
-
-  useEffect(() => {
-    const savedProgress = localStorage.getItem('nusar_stage1_progress')
-    if (savedProgress) {
-      setCompleted(parseInt(savedProgress, 10))
-    }
-  }, [])
-
-  const updateProgress = (newLevel: number) => {
-    setCompleted((prev) => {
-      const maxVal = Math.max(prev, newLevel)
-      localStorage.setItem('nusar_stage1_progress', maxVal.toString())
-      return maxVal
-    })
-  }
+  // Progres = jumlah level unit ini yang benar-benar sudah diselesaikan.
+  const profile = useActiveProfile()
+  const completed = completedCount(profile, getUnit(1).levels.map((l) => l.id))
 
   function speak(level: typeof levels[number]) {
-    if ('speechSynthesis' in window) {
-      const textToSpeak = `Level ${level.number}. ${level.label}. Di ${level.desc}.`;
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
-      utterance.lang = 'id-ID'; 
-      utterance.rate = 0.9; 
-      window.speechSynthesis.speak(utterance);
-    }
-    updateProgress(level.number)
+    void speech.speak(`Level ${level.number}. ${level.label}. Di ${level.desc}.`)
   }
 
-  function next() { 
-    setActive((value) => Math.min(value + 1, 3)); 
-    updateProgress(active + 1)
+  function next() {
+    setActive((value) => Math.min(value + 1, 3))
   }
-  
-  function previous() { 
-    setActive((value) => Math.max(value - 1, 1)) 
+
+  function previous() {
+    setActive((value) => Math.max(value - 1, 1))
   }
 
   return (
@@ -138,14 +121,13 @@ export default function Page() {
                 className={`number-card ${level.color} relative ${active === level.number ? 'selected' : ''} cursor-pointer hover:scale-105 transition-transform`} 
                 onClick={() => {
                   setActive(level.number);
-                  updateProgress(level.number);
-                  
                   if (level.path) {
                     router.push(level.path);
                   }
                 }}
               >
                 <div className="number text-[70px] md:text-[90px] mb-[-15px]">{level.number}</div>
+                <LevelStars id={`u1-l${level.number}` as LevelId} />
                 
                 <div className="text-center z-10 px-2 flex-1">
                   <h2 className="font-black text-xl md:text-2xl leading-tight text-inherit mt-2">
@@ -179,7 +161,7 @@ export default function Page() {
           <div className="progress-area">
             <strong>Progres Belajar</strong>
             <div className="progress-track" role="progressbar" aria-valuenow={completed} aria-valuemin={0} aria-valuemax={3}>
-              <span style={{ width: `${(completed / 3) * 100}%` }} />
+              <span style={{ width: `${Math.min(completed / 3, 1) * 100}%` }} />
             </div>
             <small>{completed} dari 3 Level dipelajari</small>
           </div>

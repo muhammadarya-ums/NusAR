@@ -1,126 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { X, CameraOff, AlertCircle, ExternalLink, RefreshCw } from 'lucide-react'
-import { BrowserMultiFormatReader, NotFoundException } from '@zxing/library'
-import { App } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
+import { useQrScanner } from '@/lib/scanner'
 
 export default function MachinesScanPage() {
   const router = useRouter()
-  const videoRef = useRef<HTMLVideoElement>(null)
-
-  const [hasPermission, setHasPermission] = useState<boolean | null>(null)
-  const [errorMsg, setErrorMsg] = useState<string>('')
-  const [stream, setStream] = useState<MediaStream | null>(null)
-  const [scannedResult, setScannedResult] = useState<string | null>(null)
-  const [isScanning, setIsScanning] = useState<boolean>(true)
-  
-  const isScanningRef = useRef<boolean>(true)
-
-  useEffect(() => {
-    isScanningRef.current = isScanning
-  }, [isScanning])
-
-  const startCamera = useCallback(async () => {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setHasPermission(false)
-      setErrorMsg('Akses kamera diblokir. Pastikan Anda menggunakan koneksi HTTPS.')
-      return
-    }
-
-    try {
-      const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' }
-      })
-      setStream(mediaStream)
-      setHasPermission(true)
-      if (videoRef.current) {
-        videoRef.current.srcObject = mediaStream
-        await videoRef.current.play().catch(console.error)
-      }
-    } catch (err: any) {
-      console.error("Error accessing camera:", err)
-      setHasPermission(false)
-      if (err.name === 'NotAllowedError') {
-        setErrorMsg('Izin kamera ditolak. Silakan izinkan akses kamera di pengaturan browser.')
-      } else if (err.name === 'NotFoundError') {
-        setErrorMsg('Kamera tidak ditemukan pada perangkat ini.')
-      } else {
-        setErrorMsg('Terjadi kesalahan saat mengakses kamera.')
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    startCamera()
-    return () => {
-      if (stream) stream.getTracks().forEach(track => track.stop())
-    }
-  }, [startCamera])
-
-  useEffect(() => {
-    if (hasPermission && stream && videoRef.current) {
-      if (videoRef.current.srcObject !== stream) {
-        videoRef.current.srcObject = stream
-        videoRef.current.play().catch(console.error)
-      }
-    }
-  }, [hasPermission, stream])
-
-  useEffect(() => {
-    if (!hasPermission || !stream || !videoRef.current) return
-    const codeReader = new BrowserMultiFormatReader()
-    let active = true
-
-    const runScanner = async () => {
-      while (active && videoRef.current) {
-        if (isScanningRef.current) {
-          try {
-            const result = await codeReader.decodeFromVideoElement(videoRef.current)
-            if (result && active && isScanningRef.current) {
-              const text = result.getText()
-              isScanningRef.current = false
-              setIsScanning(false)
-              setScannedResult(text)
-              if (navigator.vibrate) navigator.vibrate(200)
-
-              if (text.startsWith('http://') || text.startsWith('https://')) {
-                window.location.href = text
-              } else if (text.startsWith('/')) {
-                router.push(text)
-              }
-            }
-          } catch (err) {
-            if (!(err instanceof NotFoundException)) console.error("Scan error:", err)
-          }
-        }
-        await new Promise((resolve) => setTimeout(resolve, 200))
-      }
-    }
-
-    runScanner()
-    
-    let backButtonListener: any = null
-    if (Capacitor.isNativePlatform()) {
-      backButtonListener = App.addListener('backButton', () => router.push('/'))
-    }
-
-    return () => {
-      active = false
-      codeReader.reset()
-      if (backButtonListener) backButtonListener.then((l: any) => l.remove())
-    }
-  }, [hasPermission, stream, router])
-
-  const handleResetScan = async () => {
-    setScannedResult(null)
-    if (stream) stream.getTracks().forEach(track => track.stop())
-    await startCamera()
-    setIsScanning(true)
-    isScanningRef.current = true
-  }
+  const { videoRef, hasPermission, errorMsg, scannedResult, isScanning, resetScan: handleResetScan } = useQrScanner()
 
   return (
     <main className="relative w-full h-screen bg-[#082f49] overflow-hidden flex flex-col items-center justify-center font-mono">

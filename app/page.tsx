@@ -21,25 +21,25 @@ import {
 import { useUser } from './context/UserContext'
 
 const modules = [
-  { label: 'My Modules', imageSrc: '/mymodules.png', path: '/toc' },
-  { label: 'Activities', imageSrc: '/activities.png', path: '/stage1' },
-  { label: 'Quizzes', imageSrc: '/quizzes.png', path: '/quizzes' },
-  { label: 'My Progress', imageSrc: '/myprogress.png', path: '/progress' },
+  { label: 'My Modules', imageSrc: '/mymodules.webp', path: '/toc' },
+  { label: 'Activities', imageSrc: '/activities.webp', path: '/stage1' },
+  { label: 'Quizzes', imageSrc: '/quizzes.webp', path: '/quizzes' },
+  { label: 'My Progress', imageSrc: '/myprogress.webp', path: '/progress' },
 ]
 
 const materials = [
-  { title: 'Surabaya Heritage', imageSrc: '/heritage-3d.png', path: '/scan-heritage' },
-  { title: 'Animals Around Us', imageSrc: '/animals-3d.png', path: '/scan-animals' },
-  { title: 'Simple Machines', imageSrc: '/machine-3d.png', path: '/scan-machines' },
+  { title: 'Surabaya Heritage', imageSrc: '/heritage-3d.webp', path: '/scan-heritage' },
+  { title: 'Animals Around Us', imageSrc: '/animals-3d.webp', path: '/scan-animals' },
+  { title: 'Simple Machines', imageSrc: '/machine-3d.webp', path: '/scan-machines' },
 ]
 
 // Menambahkan properti path pada setiap item Quick Access
 const quickAccess = [
-  { label: 'How to Use', imageSrc: '/howtouse.png', path: '/how-to-use' },
-  { label: 'Gallery', imageSrc: '/images.png', path: '/gallery' },
-  { label: 'Bookmarks', imageSrc: '/bookmarks.png', path: '/bookmarks' },
-  { label: 'For Teachers', imageSrc: '/forteachers.png', path: '/for-teachers' },
-  { label: 'Settings', imageSrc: '/settings.png', path: '/settings' },
+  { label: 'How to Use', imageSrc: '/howtouse.webp', path: '/how-to-use' },
+  { label: 'Gallery', imageSrc: '/images.webp', path: '/gallery' },
+  { label: 'Bookmarks', imageSrc: '/bookmarks.webp', path: '/bookmarks' },
+  { label: 'For Teachers', imageSrc: '/forteachers.webp', path: '/for-teachers' },
+  { label: 'Settings', imageSrc: '/settings.webp', path: '/settings' },
 ]
 
 const navItems = [
@@ -64,7 +64,7 @@ export default function Page() {
       
       {/* Background Ornamen Transparan (Sura, Baya, Rumah Adat) */}
       <div className="absolute top-0 left-0 w-full h-[40vh] z-0 pointer-events-none opacity-40 mix-blend-multiply">
-        <Image src="/bg-ornament.png" alt="Background" fill className="object-cover object-top" priority />
+        <Image src="/bg-ornament.webp" alt="Background" fill className="object-cover object-top" priority />
       </div>
 
       <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''} z-50`}>
@@ -113,8 +113,8 @@ export default function Page() {
           </div>
           
           <button className="relative w-12 h-12 rounded-full border-2 border-white shadow-md overflow-hidden bg-blue-100 hover:scale-105 active:scale-95 transition-transform" onClick={() => router.push('/profile')}>
-            {/* Foto Profil */}
-            <Image src="/avatar-boy.png" alt="Profile" fill className="object-cover" />
+            {/* Foto Profil (maskot Cak) */}
+            <Image src="/game/cak.webp" alt={user ? `Profil ${user}` : 'Profil'} fill className="object-cover" />
           </button>
         </header>
 
@@ -138,7 +138,7 @@ export default function Page() {
               aria-label="Start AR and VR scanning"
             >
               <Image 
-                src="/scan-card-content.png" 
+                src="/scan-card-content.webp" 
                 alt="Background Scan AR Tugu Pahlawan" 
                 fill 
                 style={{ objectFit: 'cover', zIndex: 0 }} 
@@ -164,7 +164,7 @@ export default function Page() {
           {/* BAGIAN BAWAH */}
           {/* ======================================================== */}
 
-          <SectionTitle title="E-MODULE" action="View all" />
+          <SectionTitle title="E-MODULE" action="View all" onAction={() => router.push('/toc')} />
           
           <div className="module-grid grid grid-cols-2 gap-3 md:gap-4 px-4 mb-8">
             {modules.map(({ label, imageSrc, path }) => (
@@ -182,7 +182,7 @@ export default function Page() {
             ))}
           </div>
 
-          <SectionTitle title="LEARNING MATERIALS" action="See all" />
+          <SectionTitle title="LEARNING MATERIALS" action="See all" onAction={() => router.push('/gallery')} />
           
           <div className="materials-row relative flex items-center mb-10 mt-2 px-2">
             <button className="carousel-arrow absolute left-0 z-10 bg-white p-2.5 rounded-full shadow-lg text-gray-700 hover:text-[#0d9488] transition-colors active:scale-95" onClick={() => setMaterialIndex(Math.max(materialIndex - 1, 0))}>
@@ -257,11 +257,11 @@ export default function Page() {
   )
 }
 
-function SectionTitle({ title, action }: { title: string; action?: string }) {
+function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
     <div className="section-title px-5 mb-3 flex justify-between items-end">
       <h2 className="text-[#0d9488] font-black text-sm md:text-base tracking-wider uppercase opacity-90">{title}</h2>
-      {action && <button className="text-gray-500 hover:text-[#0d9488] text-sm font-bold transition-colors flex items-center gap-1 active:scale-95">{action}<ArrowRight size={16} /></button>}
+      {action && <button onClick={onAction} className="text-gray-500 hover:text-[#0d9488] text-sm font-bold transition-colors flex items-center gap-1 active:scale-95">{action}<ArrowRight size={16} /></button>}
     </div>
   )
 }

@@ -1,6 +1,12 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+/**
+ * Adaptor kompatibilitas: API `useUser()` lama tetap sama, tetapi datanya kini
+ * berasal dari store terpusat (`lib/store`) yang mendukung banyak profil per
+ * perangkat dan tidak menghapus progres saat keluar akun.
+ */
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { actions, formatHistoryTime, getActiveProfile, useAppState } from '@/lib/store'
 
 type ProgressItem = {
   id: string
@@ -19,52 +25,21 @@ type UserContextType = {
 const UserContext = createContext<UserContextType | undefined>(undefined)
 
 export function UserProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<string | null>(null)
-  const [progress, setProgress] = useState<ProgressItem[]>([])
-  const [isMounted, setIsMounted] = useState(false)
+  const state = useAppState()
+  const profile = getActiveProfile(state)
+  const user = state.activeProfile ? profile.name : null
 
-  // Load data dari Local Storage saat aplikasi pertama kali dibuka
-  useEffect(() => {
-    setIsMounted(true)
-    const savedUser = localStorage.getItem('nusar_user')
-    const savedProgress = localStorage.getItem('nusar_progress')
-    
-    if (savedUser) setUser(savedUser)
-    if (savedProgress) setProgress(JSON.parse(savedProgress))
-  }, [])
+  const progress = useMemo<ProgressItem[]>(() => {
+    const now = Date.now()
+    return profile.history.map((h) => ({ id: h.id, moduleName: h.label, timestamp: formatHistoryTime(h, now) }))
+  }, [profile.history])
 
-  // Simpan data ke Local Storage setiap ada perubahan
-  useEffect(() => {
-    if (isMounted) {
-      if (user) localStorage.setItem('nusar_user', user)
-      else localStorage.removeItem('nusar_user')
-      
-      localStorage.setItem('nusar_progress', JSON.stringify(progress))
-    }
-  }, [user, progress, isMounted])
-
-  const login = (name: string) => setUser(name)
-  const logout = () => {
-    setUser(null)
-    setProgress([]) // Hapus progres kalau logout (opsional)
-  }
-  
-  const addProgress = (moduleName: string) => {
-    const newItem = {
-      id: Date.now().toString(),
-      moduleName,
-      timestamp: new Date().toLocaleDateString('id-ID', { 
-        hour: '2-digit', minute: '2-digit' 
-      })
-    }
-    setProgress((prev) => [newItem, ...prev])
-  }
-
-  return (
-    <UserContext.Provider value={{ user, progress, login, logout, addProgress }}>
-      {children}
-    </UserContext.Provider>
+  const value = useMemo<UserContextType>(
+    () => ({ user, progress, login: actions.login, logout: actions.logout, addProgress: actions.addHistory }),
+    [user, progress],
   )
+
+  return <UserContext.Provider value={value}>{children}</UserContext.Provider>
 }
 
 export const useUser = () => {

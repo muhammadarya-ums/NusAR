@@ -1,7 +1,11 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import LevelStars from '@/components/hub/LevelStars'
+import { speech } from '@/lib/audio/speech'
+import { getUnit, type LevelId } from '@/lib/catalog'
+import { completedCount, useActiveProfile } from '@/lib/store'
 import Image from 'next/image'
 import { Ear, Eye, Volume2, ChevronLeft, ChevronRight, Waves, MapPin, Compass, Sun, Moon, Flag, ListOrdered } from 'lucide-react'
 
@@ -75,7 +79,7 @@ function Mascots() {
         }}
       >
         <Image 
-          src="/images/cak dan ning.png" 
+          src="/images/cak-dan-ning.webp" 
           alt="Cak dan Ning Surabaya"
           fill
           className="object-cover object-top"
@@ -92,43 +96,21 @@ function Mascots() {
 
 export default function Page() {
   const router = useRouter()
-  const [completed, setCompleted] = useState(1)
   const [active, setActive] = useState(1)
-
-  // Ambil data progres dari localStorage khusus untuk Stage 2
-  useEffect(() => {
-    const savedProgress = localStorage.getItem('nusar_stage2_progress')
-    if (savedProgress) {
-      setCompleted(parseInt(savedProgress, 10))
-    }
-  }, [])
-
-  const updateProgress = (newLevel: number) => {
-    setCompleted((prev) => {
-      const maxVal = Math.max(prev, newLevel)
-      localStorage.setItem('nusar_stage2_progress', maxVal.toString())
-      return maxVal
-    })
-  }
+  // Progres = jumlah level unit ini yang benar-benar sudah diselesaikan.
+  const profile = useActiveProfile()
+  const completed = completedCount(profile, getUnit(2).levels.map((l) => l.id))
 
   function speak(level: typeof levels[number]) {
-    if ('speechSynthesis' in window) {
-      const textToSpeak = `Level ${level.number}. ${level.label}. Di ${level.desc}.`;
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
-      utterance.lang = 'id-ID'; 
-      utterance.rate = 0.85; // Diperlambat sedikit
-      window.speechSynthesis.speak(utterance);
-    }
-    updateProgress(level.number) 
+    void speech.speak(`Level ${level.number}. ${level.label}. Di ${level.desc}.`)
   }
 
-  function next() { 
-    setActive((value) => Math.min(value + 1, 3)); 
-    updateProgress(active + 1) 
+  function next() {
+    setActive((value) => Math.min(value + 1, 3))
   }
-  
-  function previous() { 
-    setActive((value) => Math.max(value - 1, 1)) 
+
+  function previous() {
+    setActive((value) => Math.max(value - 1, 1))
   }
 
   return (
@@ -153,14 +135,13 @@ export default function Page() {
                 className={`number-card ${level.color} relative ${active === level.number ? 'selected' : ''} cursor-pointer hover:scale-105 transition-transform`} 
                 onClick={() => {
                   setActive(level.number);
-                  updateProgress(level.number);
-                  
                   if (level.path) {
                     router.push(level.path);
                   }
                 }}
               >
                 <div className="number text-[70px] md:text-[90px] mb-[-15px]">{level.number}</div>
+                <LevelStars id={`u2-l${level.number}` as LevelId} />
                 
                 <div className="text-center z-10 px-2 flex-1">
                   <h2 className="font-black text-xl md:text-2xl leading-tight text-inherit mt-2">
@@ -194,7 +175,7 @@ export default function Page() {
             <strong>Progres Belajar</strong>
             <div className="progress-track" role="progressbar" aria-valuenow={completed} aria-valuemin={0} aria-valuemax={3}>
               {/* Tanda kurung ditambahkan biar kalkulasi aman */}
-              <span style={{ width: `${(completed / 3) * 100}%` }} />
+              <span style={{ width: `${Math.min(completed / 3, 1) * 100}%` }} />
             </div>
             <small>{completed} dari 3 Level dipelajari</small>
           </div>

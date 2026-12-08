@@ -1,334 +1,277 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import Image from 'next/image'
-import { Volume2, ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, User, PlayCircle } from 'lucide-react'
+/**
+ * Unit 1 · Level 2 — "Lapak Ikan Kenjeran" (Operasi Hitung, Pasar Ikan Kenjeran)
+ * Indikator: hasil penjumlahan/pengurangan konkret & soal cerita bergambar.
+ *
+ * Ronde 1  Gabung Ikan  : pindahkan ikan dua keranjang ke tampah, lalu jawab totalnya.
+ * Ronde 2  Ikan Terjual : berikan k ikan ke pembeli, lalu jawab sisanya.
+ * Ronde 3  Cerita Kue   : soal cerita bergambar (klepon/lapis) tambah & kurang.
+ */
+import { useMemo, useState } from 'react'
+import { Minus, Plus } from 'lucide-react'
+import GameShell from '@/components/game/GameShell'
+import { Emo, Fish, Sprite } from '@/components/game/art'
+import { DropZone, Draggable, NumberChoices, useDnd } from '@/components/game/mechanics'
+import { MarketScenery, THEMES } from '@/components/game/scenery'
+import type { RoundApi, RoundDef } from '@/components/game/types'
+import { numberChoices, numberWord, randInt } from '@/lib/game/scoring'
+import { useMount } from '@/lib/hooks'
 
-export default function Level2Page() {
-  const router = useRouter()
-  const [step, setStep] = useState(1)
-  const [mergeState, setMergeState] = useState(0) 
-  const [sellState, setSellState] = useState(0)
-  const [storyState, setStoryState] = useState(0) 
-  const [showFeedback, setShowFeedback] = useState<boolean | null>(null)
+type FishItem = { id: string; color: 'red' | 'blue'; from: 'a' | 'b' }
 
-  const speak = (text: string) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = 'id-ID'
-      utterance.rate = 0.85 
-      window.speechSynthesis.speak(utterance)
-    }
+function Equation({ parts }: { parts: (string | number)[] }) {
+  return (
+    <div className="flex items-center gap-2 rounded-2xl bg-white/95 px-4 py-1.5 text-3xl font-extrabold shadow-[0_5px_0_rgba(0,0,0,0.1)] sm:text-4xl">
+      {parts.map((p, i) =>
+        p === '+' ? <Plus key={i} className="h-7 w-7 text-[var(--g-accent)]" strokeWidth={4} /> :
+        p === '-' ? <Minus key={i} className="h-7 w-7 text-[var(--g-accent)]" strokeWidth={4} /> :
+        <span key={i} className={p === '?' ? 'grid h-11 w-11 place-items-center rounded-xl border-4 border-dashed border-[var(--g-accent)] text-2xl text-[var(--g-accent)]' : ''}>{p}</span>,
+      )}
+    </div>
+  )
+}
+
+function Basket({ label, children, tone }: { label: string; children: React.ReactNode; tone: string }) {
+  return (
+    <div className="flex flex-col items-center">
+      <div className="flex min-h-[118px] w-[104px] flex-wrap content-center items-center justify-center gap-1 rounded-b-[2.5rem] rounded-t-xl border-[5px] p-2 sm:w-[160px]" style={{ borderColor: tone, background: `repeating-linear-gradient(0deg, ${tone}22 0 8px, transparent 8px 14px), #fff8ec` }}>
+        {children}
+      </div>
+      <span className="mt-1 rounded-full px-3 text-sm font-extrabold text-white" style={{ background: tone }}>{label}</span>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Ronde 1 — Gabung Ikan (penjumlahan)
+// ---------------------------------------------------------------------------
+
+function MergeRound({ api, a, b }: { api: RoundApi; a: number; b: number }) {
+  const fish = useMemo<FishItem[]>(
+    () => [
+      ...Array.from({ length: a }, (_, i) => ({ id: `a${i}`, color: 'red' as const, from: 'a' as const })),
+      ...Array.from({ length: b }, (_, i) => ({ id: `b${i}`, color: 'blue' as const, from: 'b' as const })),
+    ],
+    [a, b],
+  )
+  const [moved, setMoved] = useState<string[]>([])
+  const total = a + b
+  const allIn = moved.length === total
+
+  useMount(() => void api.instruct(`Pak Darto punya ${numberWord(a)} ikan merah. Bu Sri punya ${numberWord(b)} ikan biru. Pindahkan semua ikan ke tampah!`))
+
+  const move = (id: string) => {
+    if (moved.includes(id)) return false
+    const next = [...moved, id]
+    setMoved(next)
+    api.sfx('drop')
+    if (next.length === total) void api.say(`${numberWord(next.length)}. Semua ikan sudah di tampah. Sekarang ada berapa ikan?`)
+    else void api.say(numberWord(next.length))
+    return true
   }
+  const dnd = useDnd((item, zone) => (zone === 'tray' ? move(item) : false))
+  const hintFish = api.hint && !allIn ? fish.find((f) => !moved.includes(f.id))?.id : undefined
+  const choices = useMemo(() => numberChoices(total, 3, { min: 2, max: 12 }), [total])
 
-  useEffect(() => {
-    if (step === 1) speak("Mari belajar menggabungkan ikan. Sentuh tombol gabung.")
-    if (step === 2) speak("Ada pembeli datang. Mari jual ikan kita. Sentuh tombol jual.")
-    if (step === 3) speak("Mari dengarkan cerita Pak Nelayan. Sentuh tombol putar cerita.")
-  }, [step])
-
-  const handleMerge = () => {
-    setMergeState(1)
-    speak("Menggabungkan ikan...")
-    setTimeout(() => {
-      setMergeState(2)
-      speak("Tiga digabung dua, menjadi lima.")
-    }, 2500)
-  }
-
-  const resetMerge = () => {
-    setMergeState(0)
-    speak("Mari ulangi menggabungkan ikan.")
-  }
-
-  const handleSell = () => {
-    setSellState(1)
-    speak("Menjual dua ikan ke pembeli...")
-    setTimeout(() => {
-      setSellState(2)
-      speak("Enam diambil dua, sisa empat.")
-    }, 2500)
-  }
-
-  const resetSell = () => {
-    setSellState(0)
-    speak("Mari ulangi menjual ikan.")
-  }
-
-  const handlePlayStory = () => {
-    setStoryState(1)
-    speak("Pak Nelayan punya delapan ikan.")
-    setTimeout(() => {
-      setStoryState(2)
-      speak("Lalu, terjual tiga ikan ke pembeli.")
-      setTimeout(() => {
-        setStoryState(3)
-        speak("Berapa sisa ikan Pak Nelayan? Pilih angka yang benar.")
-      }, 3500)
-    }, 3500)
-  }
-
-  const handleAnswerStory = (answer: number) => {
-    if (answer === 5) {
-      setShowFeedback(true)
-      speak("Pintar sekali! Delapan diambil tiga, sisa lima.")
-    } else {
-      setShowFeedback(false)
-      speak("Coba hitung lagi sisanya ya.")
-      setTimeout(() => setShowFeedback(null), 2000)
-    }
-  }
+  const renderSource = (from: 'a' | 'b') =>
+    fish.filter((f) => f.from === from).map((f) =>
+      moved.includes(f.id) ? (
+        <div key={f.id} className="h-[38px] w-[48px] sm:w-[52px]" />
+      ) : (
+        <Draggable key={f.id} dnd={dnd} id={f.id} label="Ikan" hint={hintFish === f.id} onTap={() => move(f.id)} className="h-[38px] w-[48px] rounded-lg sm:w-[52px]">
+          <Fish color={f.color} />
+        </Draggable>
+      ),
+    )
 
   return (
-    <main className="min-h-screen bg-[#fffdfa] text-[#18333a] font-sans pb-24">
-      {/* HEADER Navigasi - Aksesibilitas Ditingkatkan */}
-      <header className="bg-[#18a7a2] text-white p-4 flex items-center gap-4 shadow-md sticky top-0 z-50">
-        <button 
-          onClick={() => router.push('/stage1')}
-          className="flex items-center gap-2 px-4 py-2 bg-white/20 border-2 border-transparent hover:bg-white/30 hover:border-white rounded-2xl transition-all focus:outline-none focus:ring-4 focus:ring-white/50 active:scale-95 shadow-sm"
-          aria-label="Kembali ke Menu Utama Stage 1"
-          title="Kembali ke Menu Utama"
-        >
-          <ArrowLeft size={28} aria-hidden="true" />
-          <span className="font-bold text-base md:text-lg">Kembali</span>
-        </button>
-        <div className="flex-1">
-          <p className="text-sm font-bold opacity-90">Level 2: Pasar Ikan Kenjeran</p>
-          <h1 className="text-xl font-black">Operasi Hitung</h1>
-        </div>
-      </header>
-
-      <div className="max-w-4xl mx-auto p-4 md:p-8 mt-4">
-        {/* AKTIVITAS 1 */}
-        {step === 1 && (
-          <section className="flex flex-col items-center animate-in fade-in duration-500">
-            <div className="bg-white border-4 border-[#123d75] rounded-3xl p-6 w-full text-center shadow-lg mb-8 min-h-[450px]">
-              <button 
-                onClick={() => speak(mergeState === 0 ? "Ada tiga ikan di keranjang pertama, dan dua ikan di keranjang kedua. Sentuh Gabungkan!" : "Tiga ditambah dua, sama dengan lima.")}
-                className="mx-auto mb-4 bg-blue-100 text-blue-700 p-3 rounded-full hover:bg-blue-200 transition focus:outline-none focus:ring-4 focus:ring-blue-300"
-                aria-label="Putar Suara Instruksi"
-              >
-                <Volume2 size={32} aria-hidden="true" />
-              </button>
-              <h2 className="text-2xl md:text-3xl font-black text-[#123d75] mb-2">Menggabungkan Ikan</h2>
-              
-              <div className="relative h-64 flex justify-center items-center overflow-hidden bg-blue-50 rounded-2xl border-2 border-blue-100 mb-8 py-4" aria-hidden="true">
-                {mergeState < 2 && (
-                  <div className="flex w-full justify-center gap-4 md:gap-12">
-                    <div className={`flex flex-col items-center transition-transform duration-[2000ms] ${mergeState === 1 ? 'translate-x-16 opacity-0 scale-75' : 'translate-x-0 scale-100'}`}>
-                      <div className="relative w-28 h-28 md:w-36 md:h-36 rounded-3xl overflow-hidden border-4 border-red-300 shadow-md">
-                        <Image src="/images/3ikan.png" alt="" fill className="object-cover" />
-                      </div>
-                      <span className="text-4xl font-black text-red-500 mt-2">3</span>
-                    </div>
-
-                    <div className={`flex flex-col items-center transition-transform duration-[2000ms] ${mergeState === 1 ? '-translate-x-16 opacity-0 scale-75' : 'translate-x-0 scale-100'}`}>
-                      <div className="relative w-28 h-28 md:w-36 md:h-36 rounded-3xl overflow-hidden border-4 border-blue-400 shadow-md">
-                        <Image src="/images/keranjangmerah.png" alt="" fill className="object-cover" />
-                      </div>
-                      <span className="text-4xl font-black text-blue-500 mt-2">2</span>
-                    </div>
-                  </div>
-                )}
-
-                {mergeState === 2 && (
-                  <div className="flex items-center gap-4 md:gap-8 animate-in zoom-in duration-500">
-                    <span className="text-4xl md:text-6xl font-black text-red-500">3</span>
-                    <span className="text-4xl md:text-6xl font-black text-gray-800">+</span>
-                    <span className="text-4xl md:text-6xl font-black text-blue-500">2</span>
-                    <span className="text-4xl md:text-6xl font-black text-gray-800">=</span>
-                    <div className="flex flex-col items-center">
-                      <div className="relative w-36 h-36 md:w-48 md:h-48 rounded-3xl overflow-hidden border-4 border-green-400 shadow-xl">
-                        <Image src="/images/keranjang5.png" alt="" fill className="object-cover" />
-                      </div>
-                      <span className="text-5xl md:text-7xl font-black text-green-600 mt-2">5</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                {mergeState === 0 && (
-                  <button onClick={handleMerge} className="bg-[#123d75] text-white text-2xl font-black py-4 px-12 rounded-full shadow-lg active:scale-95 transition hover:bg-[#1b55a0] focus:outline-none focus:ring-4 focus:ring-[#123d75]/50">
-                    Gabungkan!
-                  </button>
-                )}
-                {mergeState === 1 && (
-                  <div className="text-xl font-bold text-gray-500 animate-pulse" aria-live="polite">Sedang menggabung...</div>
-                )}
-                {mergeState === 2 && (
-                  <button onClick={resetMerge} className="flex items-center gap-2 mx-auto bg-gray-200 text-gray-700 text-lg font-bold py-3 px-6 rounded-full hover:bg-gray-300 transition focus:outline-none focus:ring-4 focus:ring-gray-400">
-                    <RotateCcw aria-hidden="true" /> Putar Ulang
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {mergeState === 2 && (
-              <button onClick={() => setStep(2)} className="flex items-center gap-2 bg-[#f2bd3d] text-[#123d75] text-xl font-black py-3 px-8 rounded-full shadow-md animate-bounce hover:scale-105 transition focus:outline-none focus:ring-4 focus:ring-[#f2bd3d]/50">
-                Lanjut ke Pengurangan <ArrowRight aria-hidden="true" />
-              </button>
-            )}
-          </section>
-        )}
-
-        {/* AKTIVITAS 2 */}
-        {step === 2 && (
-          <section className="flex flex-col items-center animate-in slide-in-from-right duration-500">
-            <div className="bg-white border-4 border-[#e98608] rounded-3xl p-6 w-full text-center shadow-lg mb-8 min-h-[450px]">
-              <button 
-                onClick={() => speak(sellState === 0 ? "Kita punya enam ikan. Mari jual dua ikan ke pembeli." : "Enam dikurangi dua, sisa empat.")}
-                className="mx-auto mb-4 bg-orange-100 text-orange-700 p-3 rounded-full hover:bg-orange-200 transition focus:outline-none focus:ring-4 focus:ring-orange-300"
-                aria-label="Putar Suara Instruksi"
-              >
-                <Volume2 size={32} aria-hidden="true" />
-              </button>
-              <h2 className="text-2xl md:text-3xl font-black text-[#e98608] mb-2">Menjual Ikan</h2>
-              
-              <div className="relative h-64 flex justify-between items-center overflow-hidden bg-orange-50 rounded-2xl border-2 border-orange-100 mb-8 px-6 md:px-16 pb-4" aria-hidden="true">
-                <div className="flex flex-col items-center z-10">
-                  <div className="relative w-32 h-32 md:w-44 md:h-44 rounded-3xl overflow-hidden border-4 border-orange-400 shadow-md">
-                    <Image src={sellState === 0 ? "/images/keranjangbiru.png" : "/images/keranjang4.png"} alt="" fill className="object-cover" />
-                  </div>
-                  <div className={`absolute top-1/2 left-20 md:left-32 -translate-y-1/2 transition-all duration-[2000ms] z-20 flex gap-2 ${sellState === 0 ? 'opacity-0 scale-50' : sellState === 1 ? 'translate-x-[150px] md:translate-x-[250px] -translate-y-10 opacity-100 scale-100' : 'hidden'}`}>
-                    <Image src="/images/ikan.png" alt="" width={45} height={45} className="object-contain drop-shadow-lg" />
-                    <Image src="/images/ikan.png" alt="" width={45} height={45} className="object-contain drop-shadow-lg" />
-                  </div>
-                  {sellState === 0 && <span className="text-4xl md:text-5xl font-black text-orange-500 mt-2">6</span>}
-                  {sellState === 2 && <span className="text-4xl md:text-5xl font-black text-orange-500 mt-2">4</span>}
-                </div>
-
-                <div className="flex flex-col items-center">
-                   <div className="relative mb-2">
-                     <User size={100} className="text-gray-400" />
-                     {sellState === 2 && (
-                        <div className="absolute top-12 -left-10 flex flex-col gap-1 animate-in zoom-in">
-                          <Image src="/images/ikan.png" alt="" width={40} height={40} className="object-contain drop-shadow-md" />
-                          <Image src="/images/ikan.png" alt="" width={40} height={40} className="object-contain drop-shadow-md" />
-                        </div>
-                     )}
-                   </div>
-                   <span className="text-xl md:text-2xl font-bold text-gray-500">Pembeli</span>
-                </div>
-
-                {sellState === 2 && (
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none animate-in zoom-in">
-                    <div className="bg-white/95 px-4 md:px-8 py-2 md:py-4 rounded-full border-4 border-orange-200 shadow-2xl flex gap-2 md:gap-4 items-center">
-                      <span className="text-4xl md:text-6xl font-black text-orange-500">6</span>
-                      <span className="text-4xl md:text-6xl font-black text-gray-800">-</span>
-                      <span className="text-4xl md:text-6xl font-black text-gray-500">2</span>
-                      <span className="text-4xl md:text-6xl font-black text-gray-800">=</span>
-                      <span className="text-5xl md:text-7xl font-black text-orange-500">4</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                {sellState === 0 && (
-                  <button onClick={handleSell} className="bg-[#e98608] text-white text-2xl font-black py-4 px-12 rounded-full shadow-lg active:scale-95 transition hover:bg-[#ff9d21] focus:outline-none focus:ring-4 focus:ring-[#e98608]/50">
-                    Jual 2 Ikan!
-                  </button>
-                )}
-                {sellState === 1 && (
-                  <div className="text-xl font-bold text-gray-500 animate-pulse" aria-live="polite">Sedang menjual ikan...</div>
-                )}
-                {sellState === 2 && (
-                  <button onClick={resetSell} className="flex items-center gap-2 mx-auto bg-gray-200 text-gray-700 text-lg font-bold py-3 px-6 rounded-full hover:bg-gray-300 transition focus:outline-none focus:ring-4 focus:ring-gray-400">
-                    <RotateCcw aria-hidden="true" /> Putar Ulang
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {sellState === 2 && (
-              <button onClick={() => setStep(3)} className="flex items-center gap-2 bg-[#f2bd3d] text-[#123d75] text-xl font-black py-3 px-8 rounded-full shadow-md animate-bounce hover:scale-105 transition focus:outline-none focus:ring-4 focus:ring-[#f2bd3d]/50">
-                Lanjut ke Soal Cerita <ArrowRight aria-hidden="true" />
-              </button>
-            )}
-          </section>
-        )}
-
-        {/* AKTIVITAS 3 */}
-        {step === 3 && (
-          <section className="flex flex-col items-center animate-in slide-in-from-right duration-500">
-            <div className="bg-white border-4 border-[#18a7a2] rounded-3xl p-6 w-full text-center shadow-lg mb-8 min-h-[450px]">
-              <h2 className="text-2xl md:text-3xl font-black text-[#18a7a2] mb-6">Cerita Pak Nelayan</h2>
-              
-              <div className="relative min-h-[250px] flex justify-center items-center bg-teal-50 rounded-2xl border-2 border-teal-100 mb-8 overflow-hidden px-4 py-8" aria-hidden="true">
-                {storyState === 0 && (
-                   <button onClick={handlePlayStory} className="flex flex-col items-center gap-4 text-teal-600 hover:scale-105 transition focus:outline-none focus:ring-4 focus:ring-teal-400 rounded-2xl p-4">
-                      <PlayCircle size={80} className="drop-shadow-md" />
-                      <span className="text-2xl font-black">Putar Cerita</span>
-                   </button>
-                )}
-                {storyState === 1 && (
-                  <div className="flex flex-col items-center animate-in fade-in zoom-in duration-500">
-                    <span className="text-2xl font-bold text-gray-700 mb-6 bg-white px-6 py-2 rounded-full shadow-sm">Pak Nelayan punya 8 ikan.</span>
-                    <div className="flex flex-wrap justify-center gap-3 md:gap-4 max-w-md">
-                      {[...Array(8)].map((_, i) => <Image key={i} src="/images/ikan.png" alt="" width={55} height={55} className="object-contain drop-shadow-md" />)}
-                    </div>
-                  </div>
-                )}
-                {storyState === 2 && (
-                  <div className="flex flex-col items-center animate-in fade-in duration-500">
-                    <span className="text-2xl font-bold text-gray-700 mb-6 bg-white px-6 py-2 rounded-full shadow-sm">Terjual 3 ikan.</span>
-                    <div className="flex flex-wrap justify-center gap-3 md:gap-4 max-w-md relative">
-                      {[...Array(5)].map((_, i) => <Image key={i} src="/images/ikan.png" alt="" width={55} height={55} className="object-contain drop-shadow-md" />)}
-                      {[...Array(3)].map((_, i) => <Image key={`sold-${i}`} src="/images/ikan.png" alt="" width={55} height={55} className="object-contain drop-shadow-md opacity-20 -translate-y-12 transition-all duration-[1500ms]" />)}
-                    </div>
-                  </div>
-                )}
-                {storyState === 3 && (
-                  <div className="flex flex-col items-center animate-in zoom-in duration-500">
-                    <span className="text-3xl font-black text-[#123d75]">Berapa sisa ikannya?</span>
-                    <div className="text-8xl font-black text-gray-300 mt-2">?</div>
-                  </div>
-                )}
-              </div>
-
-              {storyState === 3 && showFeedback !== true && (
-                <div className="flex justify-center gap-4 md:gap-8 animate-in slide-in-from-bottom">
-                  {[4, 5, 6].map((num) => (
-                    <button 
-                      key={num}
-                      onClick={() => handleAnswerStory(num)}
-                      className="bg-white border-4 border-[#18a7a2] text-[#18a7a2] text-5xl font-black w-24 h-24 rounded-2xl hover:bg-[#18a7a2] hover:text-white active:scale-95 transition shadow-sm focus:outline-none focus:ring-4 focus:ring-[#18a7a2]/50"
-                      aria-label={`Jawab ${num}`}
-                    >
-                      {num}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="mt-6 flex justify-center" aria-live="polite" aria-atomic="true">
-                {showFeedback === true && (
-                  <div className="flex items-center gap-3 text-green-600 animate-in zoom-in font-black text-2xl bg-green-50 px-8 py-4 rounded-full border-2 border-green-200">
-                    <CheckCircle2 size={36} aria-hidden="true" /> Hore! Sisa 5 ikan.
-                  </div>
-                )}
-                {showFeedback === false && (
-                  <div className="flex items-center gap-3 text-red-500 animate-in shake font-black text-xl bg-red-50 px-6 py-3 rounded-full border-2 border-red-200">
-                    <RotateCcw size={28} aria-hidden="true" /> Ups, coba hitung lagi ya.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {showFeedback === true && (
-              <button 
-                onClick={() => router.push('/stage1')}
-                className="bg-[#18a7a2] text-white text-xl font-black py-4 px-12 rounded-full shadow-lg animate-bounce hover:scale-105 transition focus:outline-none focus:ring-4 focus:ring-[#18a7a2]/50"
-              >
-                Selesai Level 2!
-              </button>
-            )}
-          </section>
-        )}
+    <div className="flex w-full flex-col items-center justify-center gap-3 px-3">
+      <Equation parts={[a, '+', b, '=', allIn ? '?' : '…']} />
+      <div className="flex w-full max-w-3xl items-center justify-center gap-2 sm:gap-6">
+        <Basket label="Pak Darto" tone="#e05a3a">{renderSource('a')}</Basket>
+        <DropZone dnd={dnd} id="tray" label="Tampah" className="relative aspect-square w-[136px] shrink-0 rounded-full sm:w-[210px]" hint={api.hint && !allIn}>
+          <Sprite src="/game/tray.webp" alt="Tampah" className="absolute inset-0 h-full w-full" />
+          <div className="absolute inset-[17%] flex flex-wrap content-center items-center justify-center gap-0.5">
+            {fish.filter((f) => moved.includes(f.id)).map((f) => (
+              <Fish key={f.id} color={f.color} className="anim-pop-in h-[24px] w-[34px] object-contain sm:h-[30px] sm:w-[42px]" />
+            ))}
+          </div>
+          <span className="absolute -right-1 -top-1 grid h-11 w-11 place-items-center rounded-full border-4 border-white bg-[var(--g-accent)] text-xl font-extrabold text-white shadow-lg">{moved.length}</span>
+        </DropZone>
+        <Basket label="Bu Sri" tone="#2f80ed">{renderSource('b')}</Basket>
       </div>
-    </main>
+      <div className={`transition-opacity ${allIn ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+        <NumberChoices api={api} choices={choices} answer={total} onCorrect={() => api.complete(`Betul! ${numberWord(a)} tambah ${numberWord(b)} sama dengan ${numberWord(total)}.`)} />
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Ronde 2 — Ikan Terjual (pengurangan)
+// ---------------------------------------------------------------------------
+
+function SellRound({ api, n, k }: { api: RoundApi; n: number; k: number }) {
+  const ids = useMemo(() => Array.from({ length: n }, (_, i) => `s${i}`), [n])
+  const [sold, setSold] = useState<string[]>([])
+  const done = sold.length === k
+  const left = n - k
+
+  useMount(() => void api.instruct(`Ada pembeli datang! Dia mau membeli ${numberWord(k)} ikan. Berikan ${numberWord(k)} ikan ke keranjang pembeli.`))
+
+  const give = (id: string) => {
+    if (sold.includes(id)) return false
+    if (sold.length >= k) {
+      api.mistake(`Pembeli hanya membeli ${numberWord(k)} ikan, ya.`)
+      return false
+    }
+    const next = [...sold, id]
+    setSold(next)
+    api.sfx('drop')
+    if (next.length === k) void api.say(`${numberWord(k)}. Terima kasih! Sekarang, sisa berapa ikan di tampah?`)
+    else void api.say(numberWord(next.length))
+    return true
+  }
+  const dnd = useDnd((item, zone) => (zone === 'buyer' ? give(item) : false))
+  const hintFish = api.hint && !done ? ids.find((i) => !sold.includes(i)) : undefined
+  const choices = useMemo(() => numberChoices(left, 3, { min: 0, max: 10 }), [left])
+
+  return (
+    <div className="flex w-full flex-col items-center justify-center gap-3 px-3">
+      <Equation parts={[n, '-', k, '=', done ? '?' : '…']} />
+      <div className="flex w-full max-w-3xl items-center justify-center gap-4 sm:gap-10">
+        <div className="relative aspect-square w-[170px] shrink-0 sm:w-[230px]">
+          <Sprite src="/game/tray.webp" alt="Tampah" className="absolute inset-0 h-full w-full" />
+          <div className="absolute inset-[16%] flex flex-wrap content-center items-center justify-center gap-0.5">
+            {ids.map((id) =>
+              sold.includes(id) ? (
+                <div key={id} className="h-[30px] w-[42px] sm:h-[36px] sm:w-[50px]" />
+              ) : (
+                <Draggable key={id} dnd={dnd} id={id} label="Ikan" hint={hintFish === id} onTap={() => give(id)} className="h-[30px] w-[42px] rounded-lg sm:h-[36px] sm:w-[50px]">
+                  <Fish />
+                </Draggable>
+              ),
+            )}
+          </div>
+        </div>
+        <DropZone dnd={dnd} id="buyer" label="Keranjang pembeli" hint={api.hint && !done} className="flex flex-col items-center rounded-3xl bg-white/80 p-2 shadow-[0_6px_0_rgba(0,0,0,0.08)]">
+          <div className="h-16 w-16 sm:h-20 sm:w-20"><Emo>🧕</Emo></div>
+          <div className="mt-1 flex min-h-[64px] w-[118px] flex-wrap content-center justify-center gap-0.5 rounded-b-3xl rounded-t-md border-[5px] border-[#b8743a] bg-[#fff2dc] p-1 sm:w-[140px]">
+            {sold.map((id) => <Fish key={id} className="anim-pop-in h-[22px] w-[32px] object-contain" />)}
+          </div>
+          <span className="mt-1 text-sm font-extrabold">Pembeli · {sold.length}/{k}</span>
+        </DropZone>
+      </div>
+      <div className={`transition-opacity ${done ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+        <NumberChoices api={api} choices={choices} answer={left} onCorrect={() => api.complete(`Betul! ${numberWord(n)} kurang ${numberWord(k)} sama dengan ${numberWord(left)}.`)} />
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Ronde 3 — Cerita Kue (soal cerita bergambar)
+// ---------------------------------------------------------------------------
+
+type Story = { kind: 'add' | 'sub'; cake: 'klepon' | 'lapis'; x: number; y: number }
+
+function storyText(s: Story) {
+  const name = s.cake === 'klepon' ? 'kue klepon' : 'kue lapis'
+  return s.kind === 'add'
+    ? `Ning punya ${numberWord(s.x)} ${name}. Cak memberi ${numberWord(s.y)} lagi. Berapa ${name} Ning sekarang?`
+    : `Di piring ada ${numberWord(s.x)} ${name}. Cak makan ${numberWord(s.y)}. Sisa berapa ${name}?`
+}
+
+function Cake({ cake, eaten }: { cake: Story['cake']; eaten?: boolean }) {
+  return (
+    <div className="relative h-11 w-11 sm:h-14 sm:w-14">
+      <Sprite src={`/game/${cake}.webp`} alt={cake} className={`h-full w-full object-contain transition-all duration-500 ${eaten ? 'scale-75 opacity-25 grayscale' : ''}`} />
+      {eaten && <span className="absolute inset-0 grid place-items-center text-xl font-extrabold text-[#b35d0a]">✕</span>}
+    </div>
+  )
+}
+
+function StoryRound({ api, stories }: { api: RoundApi; stories: Story[] }) {
+  const [step, setStep] = useState(0)
+  const s = stories[step]
+  const answer = s.kind === 'add' ? s.x + s.y : s.x - s.y
+  const choices = useMemo(() => numberChoices(answer, 3, { min: 0, max: 12 }), [answer])
+
+  useMount(() => void api.instruct(storyText(stories[0])))
+
+  return (
+    <div className="flex w-full flex-col items-center justify-center gap-4 px-3">
+      <div key={step} className="anim-pop-in w-full max-w-2xl rounded-[2rem] border-4 border-white bg-[#fffaf1] p-4 shadow-[0_8px_0_rgba(0,0,0,0.1)]">
+        <p className="mb-3 text-center text-lg font-bold leading-snug sm:text-xl">{storyText(s)}</p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {s.kind === 'add' ? (
+            <>
+              <div className="flex flex-wrap justify-center gap-1 rounded-2xl bg-white p-2">{Array.from({ length: s.x }, (_, i) => <Cake key={i} cake={s.cake} />)}</div>
+              <Plus className="h-8 w-8 text-[var(--g-accent)]" strokeWidth={4} />
+              <div className="flex flex-wrap justify-center gap-1 rounded-2xl bg-white p-2">{Array.from({ length: s.y }, (_, i) => <Cake key={i} cake={s.cake} />)}</div>
+            </>
+          ) : (
+            <div className="flex flex-wrap justify-center gap-1 rounded-full bg-white px-4 py-3">
+              {Array.from({ length: s.x }, (_, i) => <Cake key={i} cake={s.cake} eaten={i >= s.x - s.y} />)}
+            </div>
+          )}
+        </div>
+      </div>
+      <NumberChoices
+        key={`n${step}`}
+        api={api}
+        choices={choices}
+        answer={answer}
+        onCorrect={() => {
+          const sentence = s.kind === 'add'
+            ? `Betul! ${numberWord(s.x)} tambah ${numberWord(s.y)} sama dengan ${numberWord(answer)}.`
+            : `Betul! ${numberWord(s.x)} kurang ${numberWord(s.y)} sama dengan ${numberWord(answer)}.`
+          if (step < stories.length - 1) {
+            void api.good(sentence).then(() =>
+              api.after(300, () => {
+                setStep(step + 1)
+                void api.instruct(storyText(stories[step + 1]))
+              }),
+            )
+          } else api.complete(sentence)
+        }}
+      />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+
+function createRounds(): RoundDef[] {
+  const a = randInt(2, 5)
+  const b = randInt(1, Math.min(5, 10 - a))
+  const n = randInt(5, 9)
+  const k = randInt(1, Math.min(4, n - 2))
+  const firstCake = Math.random() < 0.5 ? 'klepon' : 'lapis'
+  const x1 = randInt(2, 5)
+  const sub = randInt(5, 8)
+  const stories: Story[] = [
+    { kind: 'add', cake: firstCake, x: x1, y: randInt(1, Math.min(4, 9 - x1)) },
+    { kind: 'sub', cake: firstCake === 'klepon' ? 'lapis' : 'klepon', x: sub, y: randInt(1, Math.min(4, sub - 1)) },
+  ]
+  return [
+    { id: 'merge', title: 'Gabung Ikan', render: (api) => <MergeRound api={api} a={a} b={b} /> },
+    { id: 'sell', title: 'Ikan Terjual', render: (api) => <SellRound api={api} n={n} k={k} /> },
+    { id: 'story', title: 'Cerita Kue', render: (api) => <StoryRound api={api} stories={stories} /> },
+  ]
+}
+
+export default function Unit1Level2() {
+  return (
+    <GameShell
+      levelId="u1-l2"
+      mascot="ning"
+      theme={THEMES.market}
+      scenery={<MarketScenery />}
+      cover={<Sprite src="/game/market.webp" alt="Pasar Ikan Kenjeran" className="h-full w-full object-cover" />}
+      intro="Halo, aku Ning! Ayo ke Pasar Ikan Kenjeran. Kita bantu pedagang menggabungkan dan menjual ikan sambil berhitung."
+      createRounds={createRounds}
+    />
   )
 }

@@ -1,287 +1,218 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import { Volume2, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, CheckCircle2, MapPin, Home, UserRound, Map, Flag } from 'lucide-react'
+/**
+ * Unit 2 · Level 1 — "Pak Pos Peneleh" (Konsep Ruang, Kampung Peneleh)
+ * Indikator: mengikuti instruksi arah sederhana & menemukan rumah sesuai penanda.
+ *
+ * Ronde 1  Ikuti Panah  : berjalan mengikuti panah kuning + suara arah.
+ * Ronde 2  Antar Surat  : berjalan hanya dengan instruksi suara (panah = bantuan).
+ * Ronde 3  Rumah Mana?  : pilih rumah di kiri/kanan/atas/bawah penanda.
+ */
+import { useCallback, useMemo, useState } from 'react'
+import { Star } from 'lucide-react'
+import GameShell from '@/components/game/GameShell'
+import { Envelope, House, MascotToken, Tree } from '@/components/game/art'
+import { ChoiceGrid, DIR_WORD, GridMaze, dirBetween, shortestPath, type CellCheck, type Dir, type Pos } from '@/components/game/mechanics'
+import { KampungScenery, THEMES } from '@/components/game/scenery'
+import type { RoundApi, RoundDef } from '@/components/game/types'
+import { numberWord, shuffle } from '@/lib/game/scoring'
+import { useMount } from '@/lib/hooks'
 
-// Peta Koordinat (3x3) - Bentuk "L" sesuai gambar
-// 0: Rintangan (Rumput), 1: Jalanan
-const MAP_LAYOUT = [
-  [1, 0, 0], // y = 0 (Kiri Atas adalah START)
-  [1, 0, 0], // y = 1 (Jalan turun)
-  [1, 1, 1], // y = 2 (Kiri Bawah Rumah 2, Kanan Bawah Rumah 3)
+// '.' jalan · 'S' mulai · 'G' rumah tujuan · 'H' rumah · 'T' pohon
+const MAPS_EASY = [
+  ['S..TH', 'HT.HT', 'TH..G', 'HTTHT'],
+  ['HT..G', 'TH.TH', 'S..HT', 'THTHT'],
+]
+const MAPS_HARD = [
+  ['HTHTHT', 'S..H.G', 'HT.T.H', 'TH...T', 'HTHTHT'],
+  ['THTHTH', 'S...TH', 'HTH.HT', 'G...TH', 'THTHTH'],
 ]
 
-export default function Level1Page() {
-  const router = useRouter()
-  
-  // State Pemain & Target
-  const [playerPos, setPlayerPos] = useState({ x: 0, y: 0 }) // Start: Kiri Atas (0,0)
-  const [targetHouse, setTargetHouse] = useState(2) // Mulai cari Rumah 2
-  
-  // State Animasi & Feedback
-  const [isShaking, setIsShaking] = useState(false)
-  const [showSuccessOverlay, setShowSuccessOverlay] = useState(false)
-  const [levelComplete, setLevelComplete] = useState(false)
+const mirror = (map: string[]) => map.map((row) => row.split('').reverse().join(''))
 
-  // Fungsi Audio (A11y)
-  const speak = (text: string) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = 'id-ID'
-      utterance.rate = 0.85 
-      window.speechSynthesis.speak(utterance)
-    }
+function findChar(map: string[], ch: string): Pos {
+  for (let r = 0; r < map.length; r++) {
+    const c = map[r].indexOf(ch)
+    if (c >= 0) return { r, c }
   }
+  throw new Error(`Peta tanpa ${ch}`)
+}
 
-  // Narasi Awal & Saat Target Berubah
-  useEffect(() => {
-    if (targetHouse === 2 && !showSuccessOverlay) {
-      speak("Kita mulai di bendera merah. Ayo turun ke bawah menuju Rumah nomor dua!")
-    } else if (targetHouse === 3 && !showSuccessOverlay) {
-      speak("Bagus! Sekarang, belok ke kanan menuju Rumah nomor tiga!")
-    }
-  }, [targetHouse, showSuccessOverlay])
+const ROOFS = ['#c2410c', '#0f766e', '#7c3aed', '#b91c1c', '#1d4ed8']
 
-  // Logika Pergerakan Karakter
-  const handleMove = (dx: number, dy: number, dirName: string) => {
-    if (showSuccessOverlay || levelComplete) return
-
-    const newX = playerPos.x + dx
-    const newY = playerPos.y + dy
-
-    // Cek Batas Peta & Rintangan (Tembok/Rumput)
-    if (newX < 0 || newX > 2 || newY < 0 || newY > 2 || MAP_LAYOUT[newY][newX] === 0) {
-      speak("Ups, tidak bisa lewat rumput! Ikuti jalan aspal.")
-      setIsShaking(true)
-      setTimeout(() => setIsShaking(false), 500)
-      return
-    }
-
-    // Eksekusi Jalan
-    speak(dirName)
-    setPlayerPos({ x: newX, y: newY })
-
-    // Evaluasi jika sampai di rumah
-    if (newX === 0 && newY === 2) {
-      // Sampai di Rumah 2 (Pojok Kiri Bawah)
-      if (targetHouse === 2) {
-        setTimeout(() => handleSuccess("Hore! Kamu sampai di rumah nomor dua.", 2), 400)
-      }
-    } else if (newX === 2 && newY === 2) {
-      // Sampai di Rumah 3 (Pojok Kanan Bawah)
-      if (targetHouse === 3) {
-        setTimeout(() => handleSuccess("Luar biasa! Kamu sampai di rumah nomor tiga.", 3), 400)
-      }
-    }
+function Tile({ ch, r, c }: { ch: string; r: number; c: number }) {
+  if (ch === 'H' || ch === 'T') {
+    return (
+      <div className="h-full w-full bg-[#8fd16a] p-[6%]" style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,.25) 1px, transparent 1.5px)', backgroundSize: '10px 10px' }}>
+        {ch === 'H' ? <House roof={ROOFS[(r * 3 + c) % ROOFS.length]} /> : <Tree />}
+      </div>
+    )
   }
+  return (
+    <div className="relative h-full w-full bg-[#c9c2b6]" style={{ boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.35)' }}>
+      <span className="absolute inset-[42%] rounded-full bg-white/50" />
+    </div>
+  )
+}
 
-  const handleSuccess = (msg: string, completedHouse: number) => {
-    speak(msg)
-    setShowSuccessOverlay(true)
-    
-    setTimeout(() => {
-      setShowSuccessOverlay(false)
-      if (completedHouse === 2) {
-        setTargetHouse(3)
-      } else {
-        setLevelComplete(true)
-      }
-    }, 3500)
+function routeFor(map: string[]): Dir[] {
+  const start = findChar(map, 'S')
+  const goal = findChar(map, 'G')
+  const path = shortestPath(map.length, map[0].length, start, goal, (p) => '.SG'.includes(map[p.r][p.c]))
+  const dirs: Dir[] = []
+  let cur = start
+  for (const p of path) {
+    dirs.push(dirBetween(cur, p))
+    cur = p
   }
+  return dirs
+}
+
+function MazeRound({ api, map, guided }: { api: RoundApi; map: string[]; guided: boolean }) {
+  const route = useMemo(() => routeFor(map), [map])
+  const start = useMemo(() => findChar(map, 'S'), [map])
+  const goal = useMemo(() => findChar(map, 'G'), [map])
+  const [first, setFirst] = useState(true)
+
+  const check = useCallback((p: Pos): CellCheck => ('.SG'.includes(map[p.r][p.c]) ? { ok: true } : { ok: false, reason: 'wall' }), [map])
+
+  const onRouteStep = useCallback(
+    (dir: Dir, steps: number) => {
+      const step = `Ayo jalan ke ${DIR_WORD[dir].toUpperCase()}, ${numberWord(steps)} langkah.`
+      if (first) {
+        setFirst(false)
+        void api.instruct(
+          guided
+            ? `Antar surat ke rumah berbintang! Tekan tombol panah yang bersinar. ${step}`
+            : `Sekarang dengarkan baik-baik, tanpa panah ya! ${step}`,
+        )
+      } else void api.instruct(step)
+    },
+    [api, first, guided],
+  )
 
   return (
-    <main className="min-h-screen bg-[#f0f4f8] text-[#1e293b] font-sans pb-24">
-      
-      {/* HEADER */}
-      <header className="bg-[#1e3a8a] text-white p-4 flex items-center gap-4 shadow-md sticky top-0 z-50">
-        <button 
-          onClick={() => router.push('/stage2')}
-          className="flex items-center gap-2 px-4 py-2 bg-white/20 border-2 border-transparent hover:bg-white/30 hover:border-white rounded-2xl transition-all active:scale-95 shadow-sm"
-          aria-label="Kembali ke Menu Utama"
-        >
-          <ArrowLeft size={28} />
-          <span className="font-bold text-base md:text-lg hidden md:block">Kembali</span>
-        </button>
-        <div className="flex-1">
-          <p className="text-xs md:text-sm font-bold opacity-90 text-blue-200">Level 1: Konsep Ruang</p>
-          <h1 className="text-lg md:text-xl font-black">Lorong Peneleh</h1>
-        </div>
-      </header>
-
-      <div className="max-w-md mx-auto p-4 md:p-6 mt-2">
-        <div className="bg-white border-4 border-[#1e3a8a] rounded-3xl p-4 w-full text-center shadow-xl mb-6 relative">
-          
-          <button 
-            onClick={() => {
-              if (targetHouse === 2) speak("Ayo turun ke bawah menuju Rumah nomor dua!")
-              if (targetHouse === 3) speak("Ayo belok ke kanan menuju Rumah nomor tiga!")
-            }}
-            className="mx-auto mb-4 bg-blue-50 text-blue-800 p-3 rounded-full hover:scale-105 transition shadow-sm border-2 border-blue-100"
-          >
-            <Volume2 size={32} />
-          </button>
-          
-          <h2 className="text-2xl font-black text-[#1e3a8a] mb-2">Peta Kampung</h2>
-          <p className="text-lg font-bold text-gray-700 mb-6 bg-gray-100 py-2 rounded-xl border-2 border-gray-200" aria-live="polite">
-            {levelComplete ? 'Semua Rumah Ditemukan!' : `Target: Rumah No. ${targetHouse}`}
-          </p>
-
-          {/* =========================================
-              MINI-GAME PETA 2D (GRID 3x3) 
-          ========================================= */}
-          <div className={`relative mx-auto w-[260px] h-[260px] md:w-[320px] md:h-[320px] bg-[#65a30d] border-8 border-[#3f6212] rounded-3xl shadow-inner overflow-hidden transition-transform duration-100 ${isShaking ? 'animate-shake' : ''}`}>
-            
-            {/* RENDER TILES PETA */}
-            <div className="grid grid-cols-3 grid-rows-3 w-full h-full absolute inset-0">
-              {MAP_LAYOUT.map((row, y) => (
-                row.map((cell, x) => (
-                  <div key={`${x}-${y}`} className="relative flex items-center justify-center border-[1px] border-black/10">
-                    
-                    {/* Render Jalanan (1) vs Rumput (0) */}
-                    {cell === 1 ? (
-                      <div className="absolute inset-0 bg-[#cbd5e1] border-2 border-[#94a3b8]" /> // Jalan Aspal
-                    ) : (
-                      <div className="absolute inset-0 bg-[#84cc16] opacity-70 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]" /> // Rumput
-                    )}
-
-                    {/* Titik Awal (Start - 0,0) */}
-                    {x === 0 && y === 0 && targetHouse === 2 && (
-                      <div className="z-10 opacity-50 mb-8">
-                        <Flag size={24} className="text-red-600 fill-red-600" />
-                      </div>
-                    )}
-
-                    {/* Ikon Rumah 2 (Koordinat 0,2 - Kiri Bawah) */}
-                    {x === 0 && y === 2 && (
-                      <div className={`z-10 flex flex-col items-center ${targetHouse === 2 ? 'animate-pulse scale-110' : 'opacity-50 scale-90'} transition-all`}>
-                        <div className="bg-orange-500 p-2 md:p-3 rounded-xl border-2 border-white shadow-lg">
-                          <Home size={28} className="text-white" />
-                        </div>
-                        <span className="font-black text-xs md:text-sm text-white bg-orange-700 px-3 py-1 rounded-full -mt-2 border-2 border-white">No.2</span>
-                      </div>
-                    )}
-
-                    {/* Ikon Rumah 3 (Koordinat 2,2 - Kanan Bawah) */}
-                    {x === 2 && y === 2 && (
-                      <div className={`z-10 flex flex-col items-center ${targetHouse === 3 ? 'animate-pulse scale-110' : 'opacity-50 scale-90'} transition-all`}>
-                        <div className="bg-teal-500 p-2 md:p-3 rounded-xl border-2 border-white shadow-lg">
-                          <Home size={28} className="text-white" />
-                        </div>
-                        <span className="font-black text-xs md:text-sm text-white bg-teal-700 px-3 py-1 rounded-full -mt-2 border-2 border-white">No.3</span>
-                      </div>
-                    )}
-                  </div>
-                ))
-              ))}
-            </div>
-
-            {/* AVATAR PEMAIN (ANIMASI MELUNCUR) */}
-            {/* KUNCI PERBAIKAN: Penambahan top-0 left-0 agar translate(0,0) akurat */}
-            <div 
-              className="absolute top-0 left-0 z-30 flex items-center justify-center transition-transform duration-300 ease-out"
-              style={{
-                width: '33.333%', 
-                height: '33.333%',
-                transform: `translate(${playerPos.x * 100}%, ${playerPos.y * 100}%)`
-              }}
-            >
-              <div className="relative flex flex-col items-center justify-center">
-                <MapPin size={28} className="text-red-500 animate-bounce drop-shadow-md z-40 -mb-2" fill="currentColor" />
-                <div className="bg-blue-600 text-white p-2 rounded-full border-4 border-white shadow-xl flex items-center justify-center">
-                  <UserRound size={28} strokeWidth={3} />
-                </div>
-              </div>
-            </div>
-
-            {/* OVERLAY BERHASIL MENCAPAI TARGET */}
-            {showSuccessOverlay && (
-              <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center animate-in fade-in zoom-in duration-300">
-                 <div className="bg-white px-6 py-4 rounded-3xl border-4 border-green-500 shadow-2xl flex flex-col items-center">
-                    <CheckCircle2 size={60} className="text-green-500 mb-2" />
-                    <span className="font-black text-2xl text-green-700">Sampai!</span>
-                 </div>
-              </div>
-            )}
+    <div className="flex w-full items-center justify-center px-3 py-1">
+      <GridMaze
+        api={api}
+        rows={map.length}
+        cols={map[0].length}
+        start={start}
+        goal={goal}
+        check={check}
+        route={route}
+        showGuide={guided}
+        onRouteStep={onRouteStep}
+        wrongDirText={(want) => `Hmm, coba dengarkan lagi. Ke ${DIR_WORD[want]}, ya.`}
+        renderCell={(p) => <Tile ch={map[p.r][p.c]} r={p.r} c={p.c} />}
+        goalNode={
+          <div className="relative h-full w-full">
+            <House roof="#f59e0b" door="#16a34a" flower />
+            <Star className="anim-twinkle absolute -right-1 -top-1 h-[40%] w-[40%] fill-[#ffd640] text-[#c48600]" />
           </div>
-        </div>
+        }
+        player={<MascotToken who="cak" ring="#3b82f6" badge={<Envelope />} />}
+        onArrive={() => api.complete('Surat sampai! Terima kasih, Pak Pos cilik!')}
+      />
+    </div>
+  )
+}
 
-        {/* =========================================
-            D-PAD KONTROLER ARAH (UKURAN BESAR)
-        ========================================= */}
-        {!levelComplete ? (
-          <div className="grid grid-cols-3 grid-rows-3 gap-2 w-64 h-64 mx-auto bg-[#e2e8f0] p-4 rounded-full shadow-[inset_0_4px_15px_rgba(0,0,0,0.1)] border-4 border-gray-300">
-            <div />
-            {/* ATAS */}
-            <button 
-              onClick={() => handleMove(0, -1, 'Atas')}
-              disabled={showSuccessOverlay}
-              className="flex items-center justify-center rounded-2xl bg-white text-[#1e3a8a] border-b-[6px] border-gray-400 active:border-b-0 active:translate-y-[6px] transition-all shadow-md focus:ring-4 focus:ring-blue-300 disabled:opacity-50"
-            >
-              <ArrowUp size={48} strokeWidth={4} />
-            </button>
-            <div />
-            
-            {/* KIRI */}
-            <button 
-              onClick={() => handleMove(-1, 0, 'Kiri')}
-              disabled={showSuccessOverlay}
-              className="flex items-center justify-center rounded-2xl bg-white text-[#1e3a8a] border-b-[6px] border-gray-400 active:border-b-0 active:translate-y-[6px] transition-all shadow-md focus:ring-4 focus:ring-blue-300 disabled:opacity-50"
-            >
-              <ArrowLeft size={48} strokeWidth={4} />
-            </button>
-            
-            {/* TENGAH (IKON MAP/KOMPAS) */}
-            <div className="flex items-center justify-center rounded-full bg-blue-100 border-4 border-blue-200 shadow-inner text-blue-500">
-              <Map size={32} />
-            </div>
-            
-            {/* KANAN */}
-            <button 
-              onClick={() => handleMove(1, 0, 'Kanan')}
-              disabled={showSuccessOverlay}
-              className="flex items-center justify-center rounded-2xl bg-white text-[#1e3a8a] border-b-[6px] border-gray-400 active:border-b-0 active:translate-y-[6px] transition-all shadow-md focus:ring-4 focus:ring-blue-300 disabled:opacity-50"
-            >
-              <ArrowRight size={48} strokeWidth={4} />
-            </button>
+// ---------------------------------------------------------------------------
+// Ronde 3 — Rumah Mana? (kiri/kanan/atas/bawah)
+// ---------------------------------------------------------------------------
 
-            <div />
-            {/* BAWAH */}
-            <button 
-              onClick={() => handleMove(0, 1, 'Bawah')}
-              disabled={showSuccessOverlay}
-              className="flex items-center justify-center rounded-2xl bg-white text-[#1e3a8a] border-b-[6px] border-gray-400 active:border-b-0 active:translate-y-[6px] transition-all shadow-md focus:ring-4 focus:ring-blue-300 disabled:opacity-50"
-            >
-              <ArrowDown size={48} strokeWidth={4} />
-            </button>
-            <div />
-          </div>
-        ) : (
-          <button 
-            onClick={() => {
-              localStorage.setItem('nusar_stage2_progress', '2')
-              router.push('/stage2')
-            }}
-            className="flex items-center justify-center gap-3 w-full bg-[#10b981] text-white text-2xl font-black py-5 rounded-full shadow-[0_8px_0_#047857] active:shadow-none active:translate-y-[8px] transition-all animate-bounce"
-          >
-            <CheckCircle2 size={32} /> Lanjut Unit 2!
-          </button>
-        )}
+type Spot = Dir
+const HOUSE_LOOK: Record<Spot, { roof: string; door: string; name: string }> = {
+  up: { roof: '#7c3aed', door: '#f59e0b', name: 'Bu Sri' },
+  down: { roof: '#0f766e', door: '#ef4444', name: 'Pak Darto' },
+  left: { roof: '#b91c1c', door: '#2563eb', name: 'Mbak Tari' },
+  right: { roof: '#1d4ed8', door: '#16a34a', name: 'Mas Yudi' },
+}
+const SPOT_PHRASE: Record<Spot, string> = { up: 'di ATAS', down: 'di BAWAH', left: 'di sebelah KIRI', right: 'di sebelah KANAN' }
+
+function WhereRound({ api, asks }: { api: RoundApi; asks: Spot[] }) {
+  const [step, setStep] = useState(0)
+  const want = asks[step]
+  const question = (s: Spot) => `Antar surat ke rumah yang ada ${SPOT_PHRASE[s].toLowerCase()} pohon beringin.`
+
+  useMount(() => void api.instruct(question(asks[0])))
+
+  const options: Spot[] = ['up', 'left', 'right', 'down']
+
+  return (
+    <div className="flex w-full flex-col items-center justify-center gap-3 px-3">
+      <div className="rounded-full bg-white/90 px-5 py-2 text-center text-lg font-extrabold shadow">
+        Rumah {SPOT_PHRASE[want]} pohon
       </div>
-      
-      {/* CSS Tambahan untuk efek shake saat nabrak */}
-      <style dangerouslySetInnerHTML={{__html: `
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          25% { transform: translateX(-8px); }
-          50% { transform: translateX(8px); }
-          75% { transform: translateX(-8px); }
+      <ChoiceGrid
+        key={step}
+        api={api}
+        options={options}
+        getKey={(o) => o}
+        isCorrect={(o) => o === want}
+        ariaLabel={(o) => `Rumah ${HOUSE_LOOK[o].name}`}
+        className="grid gap-2 sm:gap-3"
+        style={{ gridTemplateAreas: '". up ." "left tree right" ". down ."' }}
+        optionStyle={(o) => ({ gridArea: o })}
+        optionClassName="h-[92px] w-[92px] p-1 sm:h-[118px] sm:w-[118px]"
+        extra={
+          <div className="grid h-[92px] w-[92px] place-items-center sm:h-[118px] sm:w-[118px]" style={{ gridArea: 'tree' }}>
+            <div className="h-[90%] w-[90%] rounded-full bg-[#8fd16a]/70 p-1"><Tree /></div>
+          </div>
         }
-        .animate-shake {
-          animation: shake 0.4s ease-in-out;
-        }
-      `}} />
-    </main>
+        renderOption={(o) => (
+          <div className="flex h-full w-full flex-col items-center">
+            <div className="min-h-0 w-full flex-1"><House roof={HOUSE_LOOK[o].roof} door={HOUSE_LOOK[o].door} /></div>
+            <span className="text-[11px] font-extrabold leading-none">{HOUSE_LOOK[o].name}</span>
+          </div>
+        )}
+        onCorrect={(o) => {
+          const sentence = `Betul! Rumah ${HOUSE_LOOK[o].name} ada ${SPOT_PHRASE[o].toLowerCase()} pohon.`
+          if (step < asks.length - 1) {
+            void api.good(sentence).then(() =>
+              api.after(300, () => {
+                setStep(step + 1)
+                void api.instruct(question(asks[step + 1]))
+              }),
+            )
+          } else api.complete(sentence)
+        }}
+      />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+
+function createRounds(): RoundDef[] {
+  const flip = (m: string[]) => (Math.random() < 0.5 ? mirror(m) : m)
+  const easy = flip(MAPS_EASY[Math.floor(Math.random() * MAPS_EASY.length)])
+  const hard = flip(MAPS_HARD[Math.floor(Math.random() * MAPS_HARD.length)])
+  const asks = shuffle<Spot>(['up', 'down', 'left', 'right']).slice(0, 2)
+  return [
+    { id: 'guided', title: 'Ikuti Panah', render: (api) => <MazeRound api={api} map={easy} guided /> },
+    { id: 'voice', title: 'Antar Surat', render: (api) => <MazeRound api={api} map={hard} guided={false} /> },
+    { id: 'where', title: 'Rumah Mana?', render: (api) => <WhereRound api={api} asks={asks} /> },
+  ]
+}
+
+export default function Unit2Level1() {
+  return (
+    <GameShell
+      levelId="u2-l1"
+      mascot="cak"
+      theme={THEMES.kampung}
+      scenery={<KampungScenery />}
+      cover={
+        <div className="grid h-full w-full grid-cols-3 items-end gap-1 p-4">
+          <House roof="#c2410c" />
+          <div className="anim-bob"><MascotToken who="cak" ring="#3b82f6" badge={<Envelope />} /></div>
+          <House roof="#1d4ed8" flower />
+        </div>
+      }
+      intro="Selamat datang di Kampung Peneleh! Hari ini kamu jadi Pak Pos cilik. Dengarkan arah dengan baik dan antar surat ke rumah yang benar."
+      createRounds={createRounds}
+    />
   )
 }

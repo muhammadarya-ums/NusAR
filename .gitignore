@@ -13,3 +13,15 @@ __v0_jsx-dev-runtime.ts
 node_modules
 .next/
 .DS_Store
+
+# Hasil build statis (dibuat ulang oleh `pnpm build`)
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Kunci penandatanganan Android — JANGAN di-commit
+nusar-key
+*.jks
+*.keystore
+*.p12
+keystore.properties
