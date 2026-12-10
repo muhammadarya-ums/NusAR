@@ -424,13 +424,16 @@ class _PressableState extends State<Pressable> {
       label: widget.semanticLabel,
       selected: widget.selected,
       excludeSemantics: widget.semanticLabel != null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: active ? (_) => _set(true) : null,
-        onTapUp: active ? (_) => _set(false) : null,
-        onTapCancel: active ? () => _set(false) : null,
-        onTap: active ? widget.onTap : null,
-        child: widget.builder(context, _down && active),
+      child: MouseRegion(
+        cursor: active ? SystemMouseCursors.click : MouseCursor.defer,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: active ? (_) => _set(true) : null,
+          onTapUp: active ? (_) => _set(false) : null,
+          onTapCancel: active ? () => _set(false) : null,
+          onTap: active ? widget.onTap : null,
+          child: widget.builder(context, _down && active),
+        ),
       ),
     );
   }

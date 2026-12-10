@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,16 +76,28 @@ Route<dynamic> generateRoute(RouteSettings settings) {
   return MaterialPageRoute<void>(settings: named, builder: builder ?? (_) => const NotFoundPage());
 }
 
-final ThemeData appTheme = ThemeData(
-  useMaterial3: true,
-  colorScheme: ColorScheme.fromSeed(seedColor: Brand.teal, primary: Brand.teal, surface: Colors.white),
-  scaffoldBackgroundColor: Brand.background,
-  splashFactory: InkSparkle.splashFactory,
-  pageTransitionsTheme: const PageTransitionsTheme(builders: {
-    TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-  }),
-  snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
-);
+final Map<TargetPlatform, ThemeData> _themes = {};
+
+/// Tema aplikasi. Dibuat per platform karena tipografi bawaan dan transisi
+/// halaman mengikuti platform (Roboto di Android, San Francisco di Apple).
+ThemeData get appTheme => _themes.putIfAbsent(
+      defaultTargetPlatform,
+      () => ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: Brand.teal, primary: Brand.teal, surface: Colors.white),
+        scaffoldBackgroundColor: Brand.background,
+        splashFactory: InkSparkle.splashFactory,
+        pageTransitionsTheme: const PageTransitionsTheme(builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          // iPhone/iPad: halaman bergeser dari kanan dan bisa ditutup dengan
+          // mengusap dari tepi kiri layar, seperti aplikasi iOS lainnya.
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          // Mac (mouse/trackpad, tanpa gestur usap): sama seperti Android.
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+        }),
+        snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+      ),
+    );
 
 class NusArApp extends StatelessWidget {
   const NusArApp({super.key, this.initialRoute = Routes.home, this.navigatorKey});

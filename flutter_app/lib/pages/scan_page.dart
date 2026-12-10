@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -333,7 +334,11 @@ class ScanPageState extends State<ScanPage> {
   void _home() => AppNav.openTab(context, Routes.home);
 
   String _errorMessage(MobileScannerException error) => switch (error.errorCode) {
-        MobileScannerErrorCode.permissionDenied => 'Izin kamera ditolak. Silakan izinkan akses kamera di pengaturan.',
+        MobileScannerErrorCode.permissionDenied => switch (defaultTargetPlatform) {
+            TargetPlatform.iOS => 'Izin kamera ditolak. Buka Pengaturan → NusAR, lalu aktifkan Kamera.',
+            TargetPlatform.macOS => 'Izin kamera ditolak. Buka Pengaturan Sistem → Privasi & Keamanan → Kamera, lalu aktifkan NusAR.',
+            _ => 'Izin kamera ditolak. Silakan izinkan akses kamera di pengaturan.',
+          },
         MobileScannerErrorCode.unsupported => 'Kamera tidak ditemukan pada perangkat ini.',
         _ => 'Terjadi kesalahan saat mengakses kamera.',
       };
@@ -344,6 +349,8 @@ class ScanPageState extends State<ScanPage> {
         color: color,
         letterSpacing: spacing,
         fontFamily: _s.mono ? 'monospace' : null,
+        // iOS/macOS tidak mengenal nama "monospace".
+        fontFamilyFallback: _s.mono ? const ['Menlo', 'Courier New'] : null,
       );
 
   BorderRadius _r(double r) => _s.squareCorners ? BorderRadius.zero : BorderRadius.circular(r);
@@ -396,17 +403,20 @@ class ScanPageState extends State<ScanPage> {
               Semantics(
                 button: true,
                 label: 'Kembali',
-                child: GestureDetector(
-                  onTap: _home,
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: _s.chipBg,
-                      borderRadius: _s.squareCorners ? BorderRadius.zero : null,
-                      shape: _s.squareCorners ? BoxShape.rectangle : BoxShape.circle,
-                      border: _s.squareCorners && _s.chipBorder != null ? Border.all(color: _s.chipBorder!) : null,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: _home,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _s.chipBg,
+                        borderRadius: _s.squareCorners ? BorderRadius.zero : null,
+                        shape: _s.squareCorners ? BoxShape.rectangle : BoxShape.circle,
+                        border: _s.squareCorners && _s.chipBorder != null ? Border.all(color: _s.chipBorder!) : null,
+                      ),
+                      child: Icon(Icons.close_rounded, size: 28, color: _s.squareCorners ? Tw.cyan50 : _s.chipFg),
                     ),
-                    child: Icon(Icons.close_rounded, size: 28, color: _s.squareCorners ? Tw.cyan50 : _s.chipFg),
                   ),
                 ),
               ),
@@ -493,22 +503,25 @@ class ScanPageState extends State<ScanPage> {
           child: Semantics(
             button: true,
             label: label,
-            child: GestureDetector(
-              onTap: onTap,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: _r(12),
-                  border: _s.squareCorners && bg == Tw.slate800 ? Border.all(color: Tw.slate600) : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon, size: 16, color: Colors.white),
-                    const SizedBox(width: 8),
-                    Flexible(child: Text(label, style: _text(size: 13, color: Colors.white, spacing: _s.mono ? 1.2 : null))),
-                  ],
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: onTap,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: _r(12),
+                    border: _s.squareCorners && bg == Tw.slate800 ? Border.all(color: Tw.slate600) : null,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, size: 16, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Flexible(child: Text(label, style: _text(size: 13, color: Colors.white, spacing: _s.mono ? 1.2 : null))),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -714,12 +727,15 @@ class _ErrorView extends StatelessWidget {
                   Semantics(
                     button: true,
                     label: style.backLabel,
-                    child: GestureDetector(
-                      onTap: onBack,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                        decoration: BoxDecoration(color: style.backBg, borderRadius: radius(999)),
-                        child: Text(style.backLabel, style: text(size: 16, weight: FontWeight.w900, color: style.backFg, spacing: style.mono ? 2.4 : null)),
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: onBack,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                          decoration: BoxDecoration(color: style.backBg, borderRadius: radius(999)),
+                          child: Text(style.backLabel, style: text(size: 16, weight: FontWeight.w900, color: style.backFg, spacing: style.mono ? 2.4 : null)),
+                        ),
                       ),
                     ),
                   ),

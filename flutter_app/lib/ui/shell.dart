@@ -38,12 +38,15 @@ class BrandLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(fontSize: size, fontWeight: FontWeight.w900, letterSpacing: -size * 0.077, height: 1);
+    // Logo diperlakukan seperti gambar: ukurannya tetap walau teks
+    // diperbesar lewat pengaturan aksesibilitas.
     final text = Text.rich(
       TextSpan(children: [
         TextSpan(text: 'Nus', style: style.copyWith(color: Brand.navy)),
         TextSpan(text: 'AR', style: style.copyWith(color: Brand.teal)),
       ]),
       semanticsLabel: 'NusAR',
+      textScaler: TextScaler.noScaling,
     );
     if (!mark) return text;
     return Padding(
@@ -60,7 +63,9 @@ class BrandLogo extends StatelessWidget {
               alignment: const Alignment(0, 0),
               child: Transform.rotate(
                 angle: math.pi,
-                child: ExcludeSemantics(child: Text('⌁', style: TextStyle(fontSize: size * 0.97, color: const Color(0xFF53A9D0), height: 1))),
+                child: ExcludeSemantics(
+                  child: Text('⌁', textScaler: TextScaler.noScaling, style: TextStyle(fontSize: size * 0.97, color: const Color(0xFF53A9D0), height: 1)),
+                ),
               ),
             ),
           ),
@@ -265,7 +270,10 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
+    // Lebar yang benar-benar bisa dipakai: di ponsel lanskap ada area aman
+    // kiri/kanan (poni / Dynamic Island) yang tidak boleh berisi konten.
+    final insets = MediaQuery.paddingOf(context);
+    final width = MediaQuery.sizeOf(context).width - insets.horizontal;
     final desktop = width >= 1100;
     final tablet = width >= 760;
     final hPad = width * 0.05;
@@ -284,7 +292,7 @@ class AppShell extends StatelessWidget {
           ),
         ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(hPad, tablet ? 25 : 18, hPad, desktop ? 40 : 32),
+          padding: EdgeInsets.fromLTRB(hPad + insets.left, tablet ? 25 : 18, hPad + insets.right, desktop ? 40 : 32),
           sliver: SliverToBoxAdapter(
             child: Center(
               child: ConstrainedBox(
@@ -379,30 +387,36 @@ class ProfileButton extends StatelessWidget {
           onTap: active ? null : () => AppNav.openTab(context, Routes.profile),
           child: Opacity(
             opacity: 1,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF60BFE0),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFE2F5F9), width: 4),
+            // Layar sangat sempit (mis. iPhone SE 320 pt): cukup avatar,
+            // karena avatar + nama + panah butuh minimal 68 pt.
+            child: LayoutBuilder(
+              builder: (context, constraints) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: constraints.maxWidth < 42 ? constraints.maxWidth : 42,
+                    height: constraints.maxWidth < 42 ? constraints.maxWidth : 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF60BFE0),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFE2F5F9), width: 4),
+                    ),
+                    child: const FittedBox(child: Text('✦', style: TextStyle(color: Colors.white, fontSize: 18, height: 1))),
                   ),
-                  child: const Text('✦', style: TextStyle(color: Colors.white, fontSize: 18, height: 1)),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    name,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w700, color: MediaQuery.sizeOf(context).width >= 760 ? Brand.ink : Brand.muted),
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, size: 18, color: Brand.muted),
-              ],
+                  if (constraints.maxWidth >= 80) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        name,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontWeight: FontWeight.w700, color: MediaQuery.sizeOf(context).width >= 760 ? Brand.ink : Brand.muted),
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, size: 18, color: Brand.muted),
+                  ],
+                ],
+              ),
             ),
           ),
         );

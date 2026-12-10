@@ -348,26 +348,29 @@ class _LevelCard extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Level ${level.number}: ${level.title}, ${level.place}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onOpen,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          transform: Matrix4.translationValues(0, selected ? -5 : 0, 0),
-          constraints: BoxConstraints(minHeight: wide ? 420 : 200),
-          padding: EdgeInsets.fromLTRB(wide ? 10 : 12, 12, wide ? 10 : 12, wide ? 18 : 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: tone.border, width: 3),
-            boxShadow: [BoxShadow(color: const Color(0xFFDFE8DF), offset: Offset(0, selected ? 10 : 5))],
-          ),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              content,
-              Positioned(right: 0, top: 0, child: _LevelStars(id: level.id)),
-            ],
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onOpen,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            transform: Matrix4.translationValues(0, selected ? -5 : 0, 0),
+            constraints: BoxConstraints(minHeight: wide ? 420 : 200),
+            padding: EdgeInsets.fromLTRB(wide ? 10 : 12, 12, wide ? 10 : 12, wide ? 18 : 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: tone.border, width: 3),
+              boxShadow: [BoxShadow(color: const Color(0xFFDFE8DF), offset: Offset(0, selected ? 10 : 5))],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                content,
+                Positioned(right: 0, top: 0, child: _LevelStars(id: level.id)),
+              ],
+            ),
           ),
         ),
       ),

@@ -35,9 +35,15 @@ final Finder _hinted = find.descendant(
 void main() {
   setUp(setUpTestEnvironment);
 
+  // Android (ponsel) dan iPhone terkecil (iPhone SE gen-1, 320 pt, mode iOS).
+  for (final device in [null, iPhoneSE]) {
   for (final (index, level) in levels.indexed) {
-    testWidgets('selesaikan ${level.id} ${level.game} hanya dengan ketukan', (tester) async {
-      await setScreen(tester, phone);
+    testWidgets('selesaikan ${level.id} ${level.game} hanya dengan ketukan @ ${device ?? 'Android hp'}', (tester) async {
+      if (device != null) {
+        await setDevice(tester, device);
+      } else {
+        await setScreen(tester, phone);
+      }
       final random = Random(1000 + index);
       await pumpApp(tester, level.route);
       await tapVisible(tester, find.text('MAINKAN'));
@@ -84,8 +90,9 @@ void main() {
       final record = AppStore.instance.profile.levels[level.id]!;
       expect(record.completions, 1);
       // ignore: avoid_print
-      print('${level.id}: $taps ketukan, ${record.lastStars} bintang, ${record.lastMistakes} salah, ${record.lastHints} bantuan');
+      print('${level.id} @ ${device ?? 'Android hp'}: $taps ketukan, ${record.lastStars} bintang, ${record.lastMistakes} salah, ${record.lastHints} bantuan');
       await tearDownApp(tester);
-    });
+    }, variant: TargetPlatformVariant.only(device?.platform ?? TargetPlatform.android));
+  }
   }
 }

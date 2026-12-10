@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/store.dart';
@@ -17,6 +18,20 @@ final List<_Toggle> _toggles = [
 ];
 
 const _h2 = TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Tw.slate800);
+
+/// Mac tidak bisa bergetar, jadi pilihan "Getar" disembunyikan di sana.
+List<_Toggle> get _platformToggles =>
+    defaultTargetPlatform == TargetPlatform.macOS ? _toggles.where((t) => t.label != 'Getar').toList() : _toggles;
+
+/// Cara memasang suara Bahasa Indonesia, sesuai menu di tiap platform.
+String get _voiceHint => switch (defaultTargetPlatform) {
+      TargetPlatform.iOS =>
+        'Perangkat ini belum memiliki suara Bahasa Indonesia. Buka Pengaturan → Aksesibilitas → Konten Lisan → Suara, lalu unduh suara Bahasa Indonesia agar narasi terdengar jelas.',
+      TargetPlatform.macOS =>
+        'Mac ini belum memiliki suara Bahasa Indonesia. Buka Pengaturan Sistem → Aksesibilitas → Konten Lisan → Suara Sistem → Kelola Suara, lalu unduh suara Bahasa Indonesia agar narasi terdengar jelas.',
+      _ =>
+        'Perangkat ini belum memiliki suara Bahasa Indonesia. Pasang "Google Text-to-Speech" dan unduh paket Bahasa Indonesia agar narasi terdengar jelas.',
+    };
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -68,7 +83,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   const Text('Suara & Getar', style: _h2),
                   const SizedBox(height: 16),
-                  for (final (i, t) in _toggles.indexed) ...[
+                  for (final (i, t) in _platformToggles.indexed) ...[
                     if (i > 0) const SizedBox(height: 12),
                     _SwitchRow(
                       label: t.label,
@@ -82,10 +97,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   BlockButton(label: 'Coba Suara', onTap: _testVoice, fontSize: 16, weight: FontWeight.w900),
                   if (SpeechService.instance.engineReady && !SpeechService.instance.hasIndonesianVoice) ...[
                     const SizedBox(height: 12),
-                    const Text(
-                      'Perangkat ini belum memiliki suara Bahasa Indonesia. Pasang "Google Text-to-Speech" dan unduh paket Bahasa Indonesia agar narasi terdengar jelas.',
-                      style: TextStyle(fontSize: 14, color: Tw.slate500, height: 1.5),
-                    ),
+                    Text(_voiceHint, style: const TextStyle(fontSize: 14, color: Tw.slate500, height: 1.5)),
                   ],
                 ],
               ),

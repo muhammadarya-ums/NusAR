@@ -325,22 +325,25 @@ class _DragItemState extends State<DragItem> {
           button: true,
           selected: selected,
           label: widget.label,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.disabled
-                ? null
-                : () {
-                    if (widget.onTap != null) {
-                      widget.onTap!();
-                    } else {
-                      widget.controller.select(selected ? null : widget.id);
-                    }
-                  },
-            onPanStart: widget.disabled ? null : _start,
-            onPanUpdate: widget.disabled ? null : _update,
-            onPanEnd: widget.disabled ? null : (_) => _end(),
-            onPanCancel: widget.disabled ? null : () => _end(cancelled: true),
-            child: HintGlow(active: widget.hint && !_dragging, radius: widget.radius, child: body),
+          child: MouseRegion(
+            cursor: widget.disabled ? MouseCursor.defer : SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.disabled
+                  ? null
+                  : () {
+                      if (widget.onTap != null) {
+                        widget.onTap!();
+                      } else {
+                        widget.controller.select(selected ? null : widget.id);
+                      }
+                    },
+              onPanStart: widget.disabled ? null : _start,
+              onPanUpdate: widget.disabled ? null : _update,
+              onPanEnd: widget.disabled ? null : (_) => _end(),
+              onPanCancel: widget.disabled ? null : () => _end(cancelled: true),
+              child: HintGlow(active: widget.hint && !_dragging, radius: widget.radius, child: body),
+            ),
           ),
         );
       },
@@ -398,28 +401,31 @@ class _DropZoneState extends State<DropZone> {
         return Semantics(
           button: armed,
           label: widget.label,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              final item = c.selected;
-              if (item != null) {
-                c.select(null);
-                c.drop(item, widget.id);
-              }
-            },
-            child: HintGlow(
-              active: widget.hint,
-              ring: false,
-              radius: widget.radius,
-              child: Container(
-                key: _key,
-                foregroundDecoration: over || armed
-                    ? BoxDecoration(
-                        borderRadius: BorderRadius.circular(widget.radius),
-                        border: Border.all(color: GColors.gold.withValues(alpha: over ? 1 : 0.85), width: over ? 5 : 4),
-                      )
-                    : null,
-                child: child,
+          child: MouseRegion(
+            cursor: armed ? SystemMouseCursors.click : MouseCursor.defer,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                final item = c.selected;
+                if (item != null) {
+                  c.select(null);
+                  c.drop(item, widget.id);
+                }
+              },
+              child: HintGlow(
+                active: widget.hint,
+                ring: false,
+                radius: widget.radius,
+                child: Container(
+                  key: _key,
+                  foregroundDecoration: over || armed
+                      ? BoxDecoration(
+                          borderRadius: BorderRadius.circular(widget.radius),
+                          border: Border.all(color: GColors.gold.withValues(alpha: over ? 1 : 0.85), width: over ? 5 : 4),
+                        )
+                      : null,
+                  child: child,
+                ),
               ),
             ),
           ),
@@ -858,27 +864,30 @@ class _GridMazeState extends State<GridMaze> {
                       top: r * cell,
                       width: cell,
                       height: cell,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _tapCell(Pos(r, c)),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            widget.cellBuilder(Pos(r, c)),
-                            if (hintPath.contains(Pos(r, c)))
-                              Padding(
-                                padding: EdgeInsets.all(cell * 0.3),
-                                child: Twinkle(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: GColors.gold,
-                                      shape: BoxShape.circle,
-                                      boxShadow: [BoxShadow(color: GColors.gold, blurRadius: 12)],
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _tapCell(Pos(r, c)),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              widget.cellBuilder(Pos(r, c)),
+                              if (hintPath.contains(Pos(r, c)))
+                                Padding(
+                                  padding: EdgeInsets.all(cell * 0.3),
+                                  child: Twinkle(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: GColors.gold,
+                                        shape: BoxShape.circle,
+                                        boxShadow: [BoxShadow(color: GColors.gold, blurRadius: 12)],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

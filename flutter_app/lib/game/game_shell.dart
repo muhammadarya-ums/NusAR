@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/nav.dart';
@@ -365,7 +366,9 @@ class _GameShellState extends State<GameShell> with WidgetsBindingObserver imple
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
-    final short = MediaQuery.sizeOf(context).height <= 560;
+    // Tinggi yang benar-benar terpakai (tanpa bilah status, poni, indikator
+    // Home), mis. iPhone SE: 568 - 20 = 548 → tata letak ringkas.
+    final short = MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).vertical <= 560;
     final record = AppStore.instance.profile.levels[widget.levelId];
     final current = _phase == _Phase.play && _rounds.isNotEmpty ? _rounds[_roundIndex] : null;
     final next = _next;
@@ -561,27 +564,154 @@ class _RoundHostState extends State<_RoundHost> with SingleTickerProviderStateMi
   }
 }
 
-/// Isi ronde yang tetap di tengah tetapi bisa digulir bila layar terlalu pendek.
+/// Isi ronde yang tetap di tengah. Bila layar terlalu pendek (mis. iPhone
+/// SE, jendela kecil iPad/Mac), isi dikecilkan sampai [minScale] agar semua
+/// pilihan tetap terlihat tanpa menggulir; sisanya baru bisa digulir.
 class RoundScroll extends StatelessWidget {
-  const RoundScroll({super.key, required this.child, this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 8)});
+  const RoundScroll({super.key, required this.child, this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 8), this.minScale = 0.7});
 
   final Widget child;
   final EdgeInsets padding;
+  final double minScale;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        padding: padding,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: math.max(0, box.maxHeight - padding.vertical),
-            minWidth: math.max(0, box.maxWidth - padding.horizontal),
+      builder: (context, box) {
+        final height = math.max(0.0, box.maxHeight - padding.vertical);
+        return SingleChildScrollView(
+          padding: padding,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: height,
+              minWidth: math.max(0, box.maxWidth - padding.horizontal),
+            ),
+            child: Center(child: FitToHeight(maxHeight: height, minScale: minScale, child: child)),
           ),
-          child: Center(child: child),
-        ),
-      ),
+        );
+      },
     );
+  }
+}
+
+/// Mengecilkan [child] secukupnya (tidak lebih kecil dari [minScale]) agar
+/// tingginya muat dalam [maxHeight]. Saat dikecilkan, anak ditata pada lebar
+/// yang lebih besar lalu diskalakan, sehingga tetap memenuhi lebar yang ada
+/// (isi `Wrap` pun bisa kembali berdampingan). Bila sudah muat, tata letaknya
+/// sama persis seperti tanpa widget ini.
+class FitToHeight extends SingleChildRenderObjectWidget {
+  const FitToHeight({super.key, required this.maxHeight, this.minScale = 0.7, super.child});
+
+  final double maxHeight;
+  final double minScale;
+
+  @override
+  RenderFitToHeight createRenderObject(BuildContext context) => RenderFitToHeight(maxHeight: maxHeight, minScale: minScale);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderFitToHeight renderObject) {
+    renderObject
+      ..maxHeight = maxHeight
+      ..minScale = minScale;
+  }
+}
+
+class RenderFitToHeight extends RenderProxyBox {
+  RenderFitToHeight({required double maxHeight, required double minScale})
+      : _maxHeight = maxHeight, // ignore: prefer_initializing_formals
+        _minScale = minScale; // ignore: prefer_initializing_formals
+
+  static const double _step = 0.05;
+
+  double _maxHeight;
+  set maxHeight(double value) {
+    if (value == _maxHeight) return;
+    _maxHeight = value;
+    markNeedsLayout();
+  }
+
+  double _minScale;
+  set minScale(double value) {
+    if (value == _minScale) return;
+    _minScale = value;
+    markNeedsLayout();
+  }
+
+  double _scale = 1;
+
+  /// Skala yang sedang dipakai (1 = ukuran asli).
+  double get scale => _scale;
+
+  /// Mencari skala terbesar (turun per 5%) yang membuat tinggi anak muat.
+  (double, Size) _fit(BoxConstraints constraints, Size Function(BoxConstraints) measure) {
+    final maxWidth = constraints.maxWidth;
+    var scale = 1.0;
+    while (true) {
+      final size = measure(BoxConstraints(maxWidth: maxWidth.isFinite ? maxWidth / scale : double.infinity));
+      final fits = !_maxHeight.isFinite || size.height * scale <= _maxHeight + 0.5;
+      if (fits || scale - _step < _minScale - 1e-9) return (scale, size);
+      scale = (scale - _step).clamp(_minScale, 1.0);
+    }
+  }
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) {
+    final child = this.child;
+    if (child == null) return constraints.smallest;
+    final (scale, size) = _fit(constraints, child.getDryLayout);
+    return constraints.constrain(size * scale);
+  }
+
+  @override
+  void performLayout() {
+    final child = this.child;
+    if (child == null) {
+      _scale = 1;
+      size = constraints.smallest;
+      return;
+    }
+    final (scale, childSize) = _fit(constraints, (c) {
+      child.layout(c, parentUsesSize: true);
+      return child.size;
+    });
+    _scale = scale;
+    size = constraints.constrain(childSize * scale);
+  }
+
+  Matrix4 get _transform => Matrix4.diagonal3Values(_scale, _scale, 1);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null) return;
+    if (_scale == 1) {
+      layer = null;
+      context.paintChild(child, offset);
+      return;
+    }
+    layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      _transform,
+      (context, offset) => context.paintChild(child, offset),
+      oldLayer: layer is TransformLayer ? layer as TransformLayer? : null,
+    );
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final child = this.child;
+    if (child == null) return false;
+    return result.addWithPaintTransform(
+      transform: _scale == 1 ? null : _transform,
+      position: position,
+      hitTest: (result, position) => child.hitTest(result, position: position),
+    );
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    if (_scale != 1) transform.multiply(_transform);
   }
 }
 
@@ -1097,7 +1227,7 @@ class _ResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = GameThemeScope.of(context);
-    final compact = MediaQuery.sizeOf(context).height <= 520;
+    final compact = MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).vertical <= 520;
     return ColoredBox(
       color: const Color(0x730A1E32),
       child: Stack(

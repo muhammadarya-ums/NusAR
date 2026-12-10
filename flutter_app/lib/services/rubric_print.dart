@@ -82,7 +82,8 @@ class RubricPrinter {
     return doc.save();
   }
 
-  /// Buka dialog cetak Android; bila tak tersedia, bagikan PDF-nya.
+  /// Buka dialog cetak sistem (Android, iPhone/iPad, Mac); bila tak
+  /// tersedia, bagikan PDF-nya.
   /// Mengembalikan false bila keduanya tidak didukung perangkat.
   static Future<bool> printRubric() async {
     try {

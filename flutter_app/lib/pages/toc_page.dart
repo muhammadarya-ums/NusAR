@@ -56,7 +56,8 @@ class TocPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
+    // Lebar di dalam area aman (ponsel lanskap punya poni di kiri/kanan).
+    final width = MediaQuery.sizeOf(context).width - MediaQuery.paddingOf(context).horizontal;
     final phone = width < 620;
     final mid = width < 900;
     final main = Column(

@@ -41,6 +41,12 @@ class SfxService {
             usageType: AndroidUsageType.game,
             contentType: AndroidContentType.sonification,
           ),
+          // iOS: sama dengan narasi (SpeechService) agar keduanya tidak
+          // saling mengganti pengaturan sesi audio. macOS mengabaikannya.
+          iOS: AudioContextIOS(
+            category: AVAudioSessionCategory.playback,
+            options: const {AVAudioSessionOptions.mixWithOthers},
+          ),
         ));
         for (final s in Sfx.values) {
           final count = s == Sfx.tap || s == Sfx.step || s == Sfx.pop ? 3 : 2;
@@ -51,6 +57,7 @@ class SfxService {
               // tidak pernah melapor "selesai") membuat plugin meminta frame
               // baru terus-menerus → aplikasi tidak pernah idle, boros baterai.
               ..positionUpdater = null;
+            // Mode latensi rendah hanya ada di Android (iOS/macOS: no-op).
             await player.setPlayerMode(PlayerMode.lowLatency);
             await player.setReleaseMode(ReleaseMode.stop);
             await player.setVolume(0.9);

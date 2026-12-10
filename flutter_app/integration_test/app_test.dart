@@ -1,10 +1,16 @@
-// Uji end-to-end di perangkat/emulator Android sungguhan: plugin asli
+// Uji end-to-end di perangkat/emulator/simulator sungguhan: plugin asli
 // (TTS, audio, SharedPreferences, kamera) ikut berjalan.
 //
+// Android (emulator/HP) — berikan izin kamera dulu agar dialog sistem tidak
+// menghalangi:
+//   adb shell pm grant com.nusar.app android.permission.CAMERA
 //   flutter test integration_test -d <id-perangkat>
 //
-// Izin kamera sebaiknya diberikan dulu agar dialog sistem tidak menghalangi:
-//   adb shell pm grant com.nusar.app android.permission.CAMERA
+// Simulator iPhone/iPad dan Mac tanpa kamera (mis. mesin CI): halaman pindai
+// tetap dibuka, tetapi yang diuji adalah pesan "kamera tidak ada" yang rapi.
+//   xcrun simctl privacy booted grant camera com.nusar.app
+//   flutter test integration_test -d <id-simulator> --dart-define=NUSAR_NO_CAMERA=true
+//   flutter test integration_test -d macos --dart-define=NUSAR_NO_CAMERA=true
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +25,9 @@ import 'package:nusar/game/round_api.dart';
 import 'package:nusar/pages/scan_page.dart';
 import 'package:nusar/services/sfx.dart';
 import 'package:nusar/services/speech.dart';
+
+/// Perangkat uji tidak punya kamera (simulator iOS, Mac di CI).
+const bool _noCamera = bool.fromEnvironment('NUSAR_NO_CAMERA');
 
 final Finder _roundHost = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_RoundHost');
 final Finder _resultScreen = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_ResultScreen');
@@ -110,11 +119,15 @@ void main() {
     navigator(tester).pop();
     await wait(tester, 600);
 
-    // 4. Kamera pemindai terbuka (izin sudah diberikan lewat adb).
+    // 4. Kamera pemindai terbuka (izin sudah diberikan lewat adb/simctl).
+    //    Tanpa kamera: halaman tetap tampil (tidak crash) dan hasil pindai
+    //    tetap diarahkan dengan benar.
     navigator(tester).pushNamed(Routes.scan);
     await wait(tester, 4000);
     expect(find.byType(ScanPage), findsOneWidget);
-    expect(find.text('Akses Terhalang'), findsNothing, reason: 'kamera emulator harus bisa dibuka');
+    if (!_noCamera) {
+      expect(find.text('Akses Terhalang'), findsNothing, reason: 'kamera emulator harus bisa dibuka');
+    }
     final scan = tester.state<ScanPageState>(find.byType(ScanPage));
     scan.handleResult('/stage1/level1');
     await waitFor(tester, find.text('MAINKAN'));

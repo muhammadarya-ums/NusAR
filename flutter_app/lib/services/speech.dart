@@ -52,9 +52,17 @@ class SpeechService {
       try {
         final tts = FlutterTts();
         await tts.awaitSpeakCompletion(true);
+        // iPhone/iPad: narasi adalah bagian inti pelajaran, jadi tetap
+        // terdengar walau tombol senyap aktif, dan bercampur dengan efek
+        // suara (pengaturan yang sama dipakai SfxService). No-op selain iOS.
+        await tts.setIosAudioCategory(
+          IosTextToSpeechAudioCategory.playback,
+          [IosTextToSpeechAudioCategoryOptions.mixWithOthers],
+        );
         final available = await tts.isLanguageAvailable('id-ID');
         _hasIndonesian = available == true;
         await tts.setLanguage(_hasIndonesian ? 'id-ID' : 'id');
+        if (_hasIndonesian && _isApple) await _preferBestAppleVoice(tts);
         await tts.setPitch(1.05);
         await tts.setVolume(1.0);
         tts.setCompletionHandler(_finishCurrent);
@@ -70,6 +78,38 @@ class SpeechService {
 
   /// Siapkan mesin TTS lebih awal (dipanggil saat aplikasi mulai).
   Future<void> warmUp() => _init();
+
+  static bool get _isApple =>
+      defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
+
+  /// iOS/macOS punya suara Indonesia bawaan (kualitas "default") dan bisa
+  /// mengunduh versi "enhanced"/"premium" yang jauh lebih jernih. Pakai yang
+  /// terbaik yang sudah terpasang. (Android tidak: suaranya bisa butuh
+  /// internet, jadi dibiarkan memakai pilihan mesin TTS.)
+  Future<void> _preferBestAppleVoice(FlutterTts tts) async {
+    try {
+      final voices = await tts.getVoices;
+      if (voices is! List) return;
+      Map<String, String>? best;
+      var bestRank = 0;
+      for (final v in voices) {
+        if (v is! Map) continue;
+        if (!'${v['locale']}'.toLowerCase().startsWith('id')) continue;
+        final rank = switch ('${v['quality']}') {
+          'premium' => 2,
+          'enhanced' => 1,
+          _ => 0,
+        };
+        if (rank > bestRank) {
+          bestRank = rank;
+          best = {'name': '${v['name']}', 'locale': '${v['locale']}', 'identifier': '${v['identifier'] ?? ''}'};
+        }
+      }
+      if (best != null) await tts.setVoice(best);
+    } catch (_) {
+      // Tetap memakai suara Indonesia bawaan.
+    }
+  }
 
   void _finishCurrent() {
     final c = _current;
@@ -94,7 +134,8 @@ class SpeechService {
       }
       if (gen != _generation) return;
       try {
-        // Android: 0.5 = kecepatan normal; skala disamakan dengan versi web.
+        // Android, iOS & macOS: 0.5 = kecepatan normal; skala disamakan
+        // dengan versi web.
         await _tts!.setSpeechRate(_webRate * 0.5);
         await _tts!.speak(clean);
       } catch (_) {

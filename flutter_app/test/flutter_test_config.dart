@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// letak (overflow) tidak realistis.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final root = Platform.environment['FLUTTER_ROOT'] ?? 'C:/dev/flutter';
+  final root = Platform.environment['FLUTTER_ROOT'] ?? _flutterRootFromTester() ?? 'C:/dev/flutter';
   final fonts = '$root/bin/cache/artifacts/material_fonts';
 
   Future<ByteData> file(String path) async => ByteData.sublistView(await File(path).readAsBytes());
@@ -33,5 +33,30 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   }
   await baloo.load();
 
+  // Font sistem Apple (San Francisco) untuk tes mode iOS/macOS. Di Mac (CI)
+  // pakai font aslinya; di Windows pakai Arial (proporsinya mirip SF dan
+  // sedikit lebih lebar dari Roboto, jadi lebih ketat); terakhir Roboto.
+  final appleCandidates = <List<String>>[
+    ['/System/Library/Fonts/SFNS.ttf'],
+    ['C:/Windows/Fonts/arial.ttf', 'C:/Windows/Fonts/arialbd.ttf'],
+    ['/System/Library/Fonts/Supplemental/Arial.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf'],
+    [for (final w in ['regular', 'bold']) '$fonts/roboto-$w.ttf'],
+  ];
+  final appleFiles = appleCandidates.firstWhere((c) => c.every((p) => File(p).existsSync()), orElse: () => const []);
+  for (final family in ['CupertinoSystemText', 'CupertinoSystemDisplay', '.AppleSystemUIFont']) {
+    final loader = FontLoader(family);
+    for (final path in appleFiles) {
+      loader.addFont(file(path));
+    }
+    await loader.load();
+  }
+
   await testMain();
+}
+
+/// `flutter_tester` berada di `<FLUTTER_ROOT>/bin/cache/artifacts/engine/…`.
+String? _flutterRootFromTester() {
+  final exe = Platform.resolvedExecutable.replaceAll(r'\', '/');
+  final index = exe.indexOf('/bin/cache/');
+  return index > 0 ? exe.substring(0, index) : null;
 }
