@@ -1,0 +1,160 @@
+# Build & uji NusAR untuk perangkat Apple di runner macOS GitHub.
+#
+# Hasil (tab "Artifacts" pada run ini):
+#   - NusAR-iOS-unsigned-ipa : .ipa iPhone & iPad (belum ditandatangani;
+#                              pasang lewat sideload, mis. Sideloadly/AltStore)
+#   - NusAR-macOS            : aplikasi Mac universal (Apple Silicon + Intel),
+#                              .dmg dan .zip (tanda tangan ad-hoc)
+#
+# Uji: analisis kode, seluruh tes widget dengan font sistem Apple asli, dan
+# uji end-to-end (9 level dimainkan sampai selesai) di simulator iPhone,
+# simulator iPad, dan aplikasi macOS.
+name: Apple (iPhone, iPad, Mac)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, upgrade/web-enterprise]
+    paths:
+      - 'flutter_app/**'
+      - '.github/workflows/apple.yml'
+  pull_request:
+    paths:
+      - 'flutter_app/**'
+      - '.github/workflows/apple.yml'
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+defaults:
+  run:
+    working-directory: flutter_app
+
+jobs:
+  ios:
+    name: iPhone & iPad — build .ipa
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Versi alat
+        run: |
+          flutter --version
+          xcodebuild -version
+      - run: flutter pub get
+      - name: Build iOS (release, tanpa tanda tangan)
+        run: flutter build ios --release --no-codesign
+      - name: Kemas .ipa
+        run: |
+          VERSION=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          (cd build/ipa && zip -qry "NusAR-$VERSION-unsigned.ipa" Payload)
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/ipa/Payload/Runner.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' build/ipa/Payload/Runner.app/Info.plist
+          ls -lh build/ipa/*.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NusAR-iOS-unsigned-ipa
+          path: flutter_app/build/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+  ios-e2e:
+    name: E2E simulator — ${{ matrix.kind }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: Nyalakan simulator ${{ matrix.kind }}
+        id: sim
+        env:
+          KIND: ${{ matrix.kind }}
+        run: |
+          # Runtime iOS terbaru; utamakan model "Pro" (poni/Dynamic Island).
+          UDID=$(xcrun simctl list devices available -j | jq -r --arg kind "$KIND" '
+            [.devices | to_entries | sort_by(.key) | reverse | .[]
+              | select(.key | test("SimRuntime\\.iOS")) | .value[]
+              | select(.name | startswith($kind))]
+            | (map(select(.name | test("Pro"))) + .) | first | .udid // empty')
+          if [ -z "$UDID" ]; then
+            echo "Tidak ada simulator $KIND yang tersedia" >&2
+            xcrun simctl list devices available
+            exit 1
+          fi
+          xcrun simctl list devices available | grep "$UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          # Simulator tidak punya kamera; izin diberikan agar dialog sistem
+          # tidak muncul (halaman pindai lalu menampilkan pesan "kamera tidak ada").
+          xcrun simctl privacy "$UDID" grant camera com.nusar.app || true
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Uji end-to-end
+        run: flutter test integration_test -d "${{ steps.sim.outputs.udid }}" --dart-define=NUSAR_NO_CAMERA=true
+
+  macos:
+    name: Mac — tes, build, E2E
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: Analisis kode
+        run: dart analyze
+      - name: Build macOS (universal arm64 + x86_64)
+        run: flutter build macos --release
+      - name: Kemas .dmg & .zip
+        run: |
+          VERSION=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
+          APP=build/macos/Build/Products/Release/NusAR.app
+          lipo -archs "$APP/Contents/MacOS/NusAR"
+          codesign -dv "$APP" || true
+          rm -rf build/dist build/dmg && mkdir -p build/dist build/dmg
+          ditto -c -k --keepParent "$APP" "build/dist/NusAR-$VERSION-macOS.zip"
+          cp -R "$APP" build/dmg/
+          ln -s /Applications build/dmg/Applications
+          # hdiutil kadang gagal sesaat ("Resource busy") di runner; coba ulang.
+          for attempt in 1 2 3; do
+            hdiutil create -volname NusAR -srcfolder build/dmg -ov -format UDZO "build/dist/NusAR-$VERSION-macOS.dmg" && break
+            sleep 5
+          done
+          test -f "build/dist/NusAR-$VERSION-macOS.dmg"
+          ls -lh build/dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NusAR-macOS
+          path: flutter_app/build/dist/*
+          if-no-files-found: error
+          retention-days: 30
+      # Build diunggah lebih dulu; kegagalan tes tetap membuat job merah.
+      - name: Tes widget (font sistem Apple asli)
+        run: flutter test
+      - name: Uji end-to-end di macOS
+        run: flutter test integration_test -d macos --dart-define=NUSAR_NO_CAMERA=true
